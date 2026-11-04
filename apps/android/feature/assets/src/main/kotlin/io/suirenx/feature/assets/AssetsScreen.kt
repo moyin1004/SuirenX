@@ -41,7 +41,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
@@ -149,7 +148,7 @@ fun AssetsScreen(
         contentPadding = PaddingValues(bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { Header(onRefresh = onRefresh, modifier = Modifier.padding(horizontal = 16.dp)) }
+        item { Header(modifier = Modifier.padding(horizontal = 16.dp)) }
         if (state.assets.isNotEmpty()) {
             item {
                 AssetOverviewCard(overview, Modifier.padding(horizontal = 16.dp), longestHeldDays, totalAssetCount)
@@ -222,16 +221,8 @@ fun AssetsScreen(
 }
 
 @Composable
-private fun Header(onRefresh: () -> Unit, modifier: Modifier = Modifier) {
-    SuirenHeader(modifier, title = uiText(CopyR.string.copy_assets)) {
-        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onRefresh, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Default.Refresh, contentDescription = uiText(CopyR.string.copy_refresh), modifier = Modifier.size(21.dp))
-                }
-            }
-        }
-    }
+private fun Header(modifier: Modifier = Modifier) {
+    SuirenHeader(modifier, title = uiText(CopyR.string.copy_assets))
 }
 
 @Composable

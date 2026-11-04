@@ -1,5 +1,7 @@
 # 当前待办
 
+2026-10-23：`codex/fix-details` 处理未发布细节修正，产品版本保持 v0.1.4。音箱图标和同步设置精修已完成原稿与 Android/iOS 同步及双端构建；总览/资产页常驻刷新按钮已移除，失败重试回归通过，见 [页头记录](history/roadmap-execution.md#2026-10-23移除总览与资产页常驻刷新未发布)；同步页新增服务器只读展示、紧凑状态卡片、卡片内同步按钮与三项等高指标，中英文模拟器专项回归通过。见 [图标记录](history/roadmap-execution.md#2026-10-23音箱图标修正未发布)与 [同步页记录](history/roadmap-execution.md#2026-10-23同步设置精修未发布)；2026-10-26 已保留数据覆盖安装到实体 Android（0.1.4 / Build 14）并确认启动，iPhone/iPad 尚未更新。
+
 ## v0.1.4：已发布，剩余补验
 
 2026-10-20：`codex/v0.1.4` 已实现三端中英文资源、语言选择、错误映射、复数与日期/CNY 格式化。Android 13+ 使用系统应用语言，旧系统使用本地偏好；iOS/iPadOS 使用系统 App 语言；Web 选择仅在当前浏览器保存。辅助字号视觉收口、Android 语言切换/草稿保留与资产/设置回归、iPhone/iPad 双语 UI 和 Web 390 px 表单保留已完成。2026-10-21 已完成实体 Android 保留数据升级、[v0.1.4 正式签名发布](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.4)和配套服务端部署；正式 Android 为 `0.1.4 / 1000701`，个人设备保留 Debug 渠道 `0.1.4 / 13`。实体 iPhone/iPad 本轮未更新。范围见 [版本规划](prd/roadmap.md)，证据见 [实施记录](history/roadmap-execution.md#2026-10-20v014-多语言支持)。

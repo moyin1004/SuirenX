@@ -189,6 +189,7 @@ class AssetsScreenTest {
             onRefresh = { retries++ },
         )
 
+        composeRule.onNodeWithContentDescription("刷新").assertDoesNotExist()
         composeRule.onNodeWithText("无法读取本机数据").assertIsDisplayed()
         composeRule.onNodeWithText("重试读取").performClick()
         composeRule.runOnIdle { assertEquals(1, retries) }

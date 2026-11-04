@@ -24,7 +24,7 @@
     <string name="copy_track_expiry_dates_and_see_what_needs_attention">"记录用品期限，及时查看到期提醒。"</string>
     <string name="copy_manage_expiry_items">"打开用品管理"</string>
     <string name="copy_1_tool">"1 个工具"</string>
-    <string name="copy_some_data_could_not_load_use_refresh_to_try_again">"部分数据未能加载，请点击右上角刷新重试。"</string>
+    <string name="copy_some_data_could_not_load_use_refresh_to_try_again">"部分数据未能加载，请重试读取。"</string>
     <plurals name="copy_count_conflicts_resolve">
         <item quantity="one">"%1$s 项冲突待处理 · 处理冲突"</item>
         <item quantity="other">"%1$s 项冲突待处理 · 处理冲突"</item>

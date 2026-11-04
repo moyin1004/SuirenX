@@ -214,9 +214,17 @@ private struct SyncSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeading(title: L10n.text("ui.sync_settings"), subtitle: L10n.text("ui.local_data_is_always_available_signing_in_or_selecting_an"))
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(model.syncLabel).font(.headline)
                     if model.syncing { ProgressView() }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L10n.text("ui.server")).font(.caption).foregroundStyle(.secondary)
+                        if let server = model.settings.servers.first(where: { $0.url == model.settings.activeURL }), !server.name.isEmpty {
+                            Text(server.name).font(.subheadline.weight(.medium))
+                        }
+                        Text(model.settings.activeURL ?? L10n.text("ui.none_selected")).font(.caption).textSelection(.enabled)
+                    }.frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("sync.server")
+                    Divider()
                     InfoRow(label: L10n.text("ui.last_successful_sync"), value: model.snapshot?.session?.lastSyncedAt.map { DisplayFormatting.timestamp($0) } ?? L10n.text("ui.never_synced"))
                     InfoRow(label: L10n.text("ui.pending_uploads"), value: L10n.count("ui.items", model.snapshot?.pendingCount ?? 0))
                     InfoRow(label: L10n.text("ui.unresolved_conflicts"), value: L10n.count("ui.items", model.snapshot?.conflicts.count ?? 0))
@@ -224,7 +232,7 @@ private struct SyncSettingsView: View {
                         Button(model.syncing ? L10n.text("ui.stop_this_sync") : L10n.text("ui.sync_now")) { if model.syncing { model.cancelSync() } else { model.syncNow() } }.buttonStyle(PrimaryButtonStyle())
                         Button(L10n.text("ui.pause_sync")) { Task { var s = model.settings; s.syncEnabled = false; await model.updateSettings(s) } }.frame(maxWidth: .infinity, minHeight: 44)
                     } else { Button(L10n.text("ui.preview_and_enable_sync")) { preview = true }.buttonStyle(PrimaryButtonStyle()).disabled(model.credential == nil || model.settings.activeURL == nil) }
-                }.sxCard()
+                }.sxCard(padding: 12)
                 NavigationLink(value: SettingsDestination.schedule) { Label(L10n.text("ui.sync_method_and_frequency"), systemImage: "clock").frame(maxWidth: .infinity, alignment: .leading).sxCard() }.buttonStyle(.plain)
                 NavigationLink(value: SettingsDestination.conflicts) { Label(L10n.text("ui.resolve_conflicts" , String(describing: model.snapshot?.conflicts.count ?? 0)), systemImage: "arrow.triangle.branch").frame(maxWidth: .infinity, alignment: .leading).sxCard() }.buttonStyle(.plain)
                 Text(L10n.text("ui.ios_and_ipados_decide_when_background_tasks_run_the_frequency")).font(.caption).foregroundStyle(.secondary)

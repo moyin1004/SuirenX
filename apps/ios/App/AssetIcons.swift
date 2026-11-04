@@ -20,7 +20,7 @@ struct AssetIcon: Identifiable {
         AssetIcon(key: "mouse", label: L10n.text("ui.mouse"), image: "fluent_computer_mouse_3d", category: "digital"),
         AssetIcon(key: "printer", label: L10n.text("ui.printer"), image: "fluent_printer_3d", category: "digital"),
         AssetIcon(key: "television", label: L10n.text("ui.television"), image: "fluent_television_3d", category: "digital"),
-        AssetIcon(key: "speaker", label: L10n.text("ui.speaker"), image: "fluent_speaker_high_volume_3d", category: "digital"),
+        AssetIcon(key: "speaker", label: L10n.text("ui.speaker"), image: "suiren_speaker", category: "digital"),
         AssetIcon(key: "microphone", label: L10n.text("ui.microphone"), image: "fluent_microphone_3d", category: "digital"),
         AssetIcon(key: "battery", label: L10n.text("ui.battery"), image: "fluent_battery_3d", category: "digital"),
         AssetIcon(key: "monitor", label: L10n.text("ui.monitor"), image: "suiren_monitor", category: "digital"),

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+<linearGradient id="side" x1="48" y1="28" x2="199" y2="224" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4B658D"/><stop offset="1" stop-color="#1D2B48"/></linearGradient>
+<linearGradient id="body" x1="48" y1="28" x2="199" y2="224" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7895BE"/><stop offset="1" stop-color="#354968"/></linearGradient>
+<linearGradient id="rim" x1="48" y1="28" x2="199" y2="224" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#253750"/><stop offset="1" stop-color="#111D32"/></linearGradient>
+<linearGradient id="cone" x1="48" y1="28" x2="199" y2="224" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFE1B2"/><stop offset="1" stop-color="#C97F48"/></linearGradient>
+<linearGradient id="dome" x1="48" y1="28" x2="199" y2="224" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4E6689"/><stop offset="1" stop-color="#1A2941"/></linearGradient>
+<linearGradient id="shine" x1="48" y1="28" x2="199" y2="224" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#CFDEF2"/><stop offset="1" stop-color="#87A5CA"/></linearGradient>
+</defs>
+<path d="M45 226A82 9 0 1 0 209 226A82 9 0 1 0 45 226Z" fill="#20314F" fill-opacity="0.12"/>
+<path d="M166 29L198 42Q209 47 209 60V196Q209 207 198 212L170 224L163 210Z" fill="url(#side)" fill-opacity="1"/>
+<path d="M68 25H156Q181 25 181 50V202Q181 227 156 227H68Q43 227 43 202V50Q43 25 68 25Z" fill="url(#body)" fill-opacity="1"/>
+<path d="M68 32H155Q170 32 174 43H66Q54 43 52 57V200Q52 210 58 215Q49 211 49 199V52Q49 32 68 32Z" fill="url(#shine)" fill-opacity="0.6"/>
+<path d="M90 78A22 22 0 1 0 134 78A22 22 0 1 0 90 78Z" fill="url(#rim)" fill-opacity="1"/>
+<path d="M98 78A14 14 0 1 0 126 78A14 14 0 1 0 98 78Z" fill="url(#shine)" fill-opacity="1"/>
+<path d="M104 78A8 8 0 1 0 120 78A8 8 0 1 0 104 78Z" fill="url(#dome)" fill-opacity="1"/>
+<path d="M61 153A51 51 0 1 0 163 153A51 51 0 1 0 61 153Z" fill="url(#rim)" fill-opacity="1"/>
+<path d="M69 153A43 43 0 1 0 155 153A43 43 0 1 0 69 153Z" fill="url(#cone)" fill-opacity="1"/>
+<path d="M78 153A34 34 0 1 0 146 153A34 34 0 1 0 78 153Z" fill="#69462E" fill-opacity="0.2"/>
+<path d="M83 153A29 29 0 1 0 141 153A29 29 0 1 0 83 153Z" fill="url(#cone)" fill-opacity="1"/>
+<path d="M96 153A16 16 0 1 0 128 153A16 16 0 1 0 96 153Z" fill="url(#dome)" fill-opacity="1"/>
+<path d="M106 147A6 4 0 1 0 118 147A6 4 0 1 0 106 147Z" fill="#ABC5E5" fill-opacity="0.35"/>
+<path d="M103 213H121Q124 213 124 215Q124 217 121 217H103Q100 217 100 215Q100 213 103 213Z" fill="#BFD2EB" fill-opacity="0.75"/>
+</svg>

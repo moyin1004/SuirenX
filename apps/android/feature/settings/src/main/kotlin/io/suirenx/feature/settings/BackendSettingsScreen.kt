@@ -231,6 +231,7 @@ fun BackendSettingsScreen(
                         SettingsCard {
                             Text(uiText(CopyR.string.copy_records_always_stay_on_this_device), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             Caption(uiText(CopyR.string.copy_the_server_syncs_devices_your_local_database_remains_the_source))
+                            SyncServerInfo(activeServer, state.settings?.activeUrl)
                             state.migrationError?.let { ErrorNote(it) }
                             PrimaryAction(
                                 when {
@@ -249,16 +250,20 @@ fun BackendSettingsScreen(
                         }
                     } else {
                         PageTitle(uiText(CopyR.string.copy_sync_in_the_background), uiText(CopyR.string.copy_your_local_database_is_the_source_of_truth_the_server))
-                        SettingsCard {
-                            Caption(uiText(CopyR.string.copy_current_status))
-                            Text(statusTitle, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                            Caption(uiText(CopyR.string.copy_keep_editing_locally_a_conflict_only_pauses_its_affected_record))
-                            if (state.syncStatus.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            listOfNotNull(state.syncStatus.error, state.error, state.migrationError).distinct().forEach { ErrorNote(it) }
-                            HorizontalDivider()
-                            Caption(uiText(CopyR.string.copy_last_success_count, lastSyncLabel(state.syncStatus)))
-                            SecondaryAction(uiText(CopyR.string.copy_current_server)) {
-                                state.settings?.activeUrl?.let { onOpenServer(it); page = "server-detail" } ?: run { onEditServer(null); page = "server" }
+                        SettingsCard(Modifier.testTag("sync.status"), compact = true) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(statusTitle, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+                                Caption(uiText(CopyR.string.copy_keep_editing_locally_a_conflict_only_pauses_its_affected_record))
+                                if (state.syncStatus.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                listOfNotNull(state.syncStatus.error, state.error, state.migrationError).distinct().forEach { ErrorNote(it) }
+                                HorizontalDivider()
+                                SyncServerInfo(activeServer, state.settings?.activeUrl)
+                                when {
+                                    state.syncStatus.syncing -> SecondaryAction(uiText(CopyR.string.copy_stop_this_request), onClick = onCancelSync)
+                                    state.syncStatus.needsLogin -> Caption(uiText(CopyR.string.copy_this_server_cannot_verify_your_account_sign_out_under_account))
+                                    !state.auth.authenticated -> SettingsLink(uiText(CopyR.string.copy_account_settings), uiText(CopyR.string.copy_sign_in_to_preview_and_enable_sync)) { page = "account" }
+                                    else -> PrimaryAction(if (state.syncStatus.error == null) uiText(CopyR.string.copy_sync_now) else uiText(CopyR.string.copy_retry_sync), onClick = onSyncNow)
+                                }
                             }
                         }
                         SyncStatistics(state.syncStatus)
@@ -277,13 +282,6 @@ fun BackendSettingsScreen(
                         }
                         GroupTitle(uiText(CopyR.string.copy_actions_and_status))
                         SettingsCard {
-                            when {
-                                state.syncStatus.syncing -> SettingsLink(uiText(CopyR.string.copy_stop_this_request), uiText(CopyR.string.copy_pending_batches_are_retained_for_retry), onClick = onCancelSync)
-                                state.syncStatus.needsLogin -> Caption(uiText(CopyR.string.copy_this_server_cannot_verify_your_account_sign_out_under_account))
-                                !state.auth.authenticated -> SettingsLink(uiText(CopyR.string.copy_account_settings), uiText(CopyR.string.copy_sign_in_to_preview_and_enable_sync)) { page = "account" }
-                                else -> SettingsLink(if (state.syncStatus.error == null) uiText(CopyR.string.copy_sync_now) else uiText(CopyR.string.copy_retry_sync), uiText(CopyR.string.copy_manual_sync_is_always_available), onClick = onSyncNow)
-                            }
-                            HorizontalDivider()
                             SettingsLink(uiText(CopyR.string.copy_resolve_conflicts), uiQuantity(CopyR.plurals.copy_count_conflicts_other_records_continue_syncing, count)) { page = "conflicts" }
                             HorizontalDivider()
                             SettingsLink(uiText(CopyR.string.copy_pause_sync), uiText(CopyR.string.copy_pause_network_sync_and_keep_editing_locally)) { confirmation = "pause" }

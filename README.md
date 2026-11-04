@@ -187,6 +187,6 @@ git diff --check
 
 见 [LICENSE](LICENSE)。
 
-Android 资产立体图标复用 [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc)，固定提交 `1ffb34c752ecf5d402f04cfb4b392c77f57c54bc`，采用 MIT 许可。官方 `assets/<名称>/3D/` 下共 28 张 PNG 原样内置于资产模块的 `drawable-nodpi`（文件名前加 `fluent_`），包含通用物品（Package 箱子，默认）、电脑、手机、耳机、手表、相机、游戏设备、键盘、书籍、房屋、自行车，以及鼠标、打印机、电视、音箱、麦克风、电池、椅子、沙发、灯泡、眼镜、运动鞋、扳手、背包、行李箱、汽车、摩托车。平板使用项目原创的独立横屏矢量图标 `drawable/suiren_tablet.xml`，与原稿 `assets/suiren/tablet.svg` 保持相同路径和渐变。应用随包保留[版权与许可声明](apps/android/feature/assets/src/main/assets/licenses/FluentEmoji-MIT.txt)。
+Android 资产立体图标复用 [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc)，固定提交 `1ffb34c752ecf5d402f04cfb4b392c77f57c54bc`，采用 MIT 许可。官方 `assets/<名称>/3D/` 下共 27 张 PNG 原样内置于资产模块的 `drawable-nodpi`（文件名前加 `fluent_`），包含通用物品（Package 箱子，默认）、电脑、手机、耳机、手表、相机、游戏设备、键盘、书籍、房屋、自行车，以及鼠标、打印机、电视、麦克风、电池、椅子、沙发、灯泡、眼镜、运动鞋、扳手、背包、行李箱、汽车、摩托车。平板使用项目原创的独立横屏矢量图标 `drawable/suiren_tablet.xml`，与原稿 `assets/suiren/tablet.svg` 保持相同路径和渐变。应用随包保留[版权与许可声明](apps/android/feature/assets/src/main/assets/licenses/FluentEmoji-MIT.txt)。
 
-消费电子产品另有 16 个项目原创矢量图标：显示器、电源、硬盘、空气净化器、扫地机器人、路由器、充电器、充电宝、插线板、投影仪、NAS、迷你主机、扩展坞、风扇、加湿器、吹风机。Android `drawable/suiren_<icon_key>.xml` 与原稿 `assets/suiren/<icon_key>.svg` 使用相同路径、描边及渐变；连同平板共 17 个原创矢量，遵循项目许可。图标库总计 45 项（28 PNG + 17 矢量），全部离线可用，默认物品和已有标识保持兼容。
+消费电子产品另有 17 个项目原创矢量图标：音箱、显示器、电源、硬盘、空气净化器、扫地机器人、路由器、充电器、充电宝、插线板、投影仪、NAS、迷你主机、扩展坞、风扇、加湿器、吹风机。Android `drawable/suiren_<icon_key>.xml` 与原稿 `assets/suiren/<icon_key>.svg` 使用相同路径、描边及渐变；连同平板共 18 个原创矢量，遵循项目许可。音箱改用圆角立体箱体与双单元造型，稳定标识仍为 `speaker`；iOS 使用同源 SVG 资源。图标库总计 45 项（27 PNG + 18 矢量），全部离线可用，默认物品和已有标识保持兼容。

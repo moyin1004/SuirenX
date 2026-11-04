@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import io.suirenx.core.ui.icon.SuirenIcons
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -59,7 +58,7 @@ internal fun OverviewRoute(
 }
 
 @Composable
-private fun OverviewScreen(
+internal fun OverviewScreen(
     assets: AssetsUiState,
     expiry: ExpiryUiState,
     onAssets: () -> Unit,
@@ -75,11 +74,7 @@ private fun OverviewScreen(
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SuirenHeader {
-            IconButton(onClick = onRefresh) {
-                Icon(Icons.Default.Refresh, contentDescription = uiText(CopyR.string.copy_refresh_overview), modifier = Modifier.size(22.dp))
-            }
-        }
+        SuirenHeader()
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(uiText(CopyR.string.copy_your_assets_and_everyday_essentials), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -104,6 +99,7 @@ private fun OverviewScreen(
         }
         if (assets.errorMessage != null || expiry.error != null) {
             Text(uiText(CopyR.string.copy_some_data_could_not_load_use_refresh_to_try_again), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            TextButton(onClick = onRefresh) { Text(uiText(CopyR.string.copy_retry_loading)) }
         }
         val status = assets.syncStatus
         val conflicts = status.conflicts.size + status.expiryConflicts.size

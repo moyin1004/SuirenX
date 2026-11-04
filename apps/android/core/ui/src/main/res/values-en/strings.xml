@@ -24,7 +24,7 @@
     <string name="copy_track_expiry_dates_and_see_what_needs_attention">"Track expiry dates and see what needs attention."</string>
     <string name="copy_manage_expiry_items">"Manage expiry items"</string>
     <string name="copy_1_tool">"1 tool"</string>
-    <string name="copy_some_data_could_not_load_use_refresh_to_try_again">"Some data could not load. Use Refresh to try again."</string>
+    <string name="copy_some_data_could_not_load_use_refresh_to_try_again">"Some data could not load. Try loading again."</string>
     <plurals name="copy_count_conflicts_resolve">
         <item quantity="one">"%1$s conflict · Resolve"</item>
         <item quantity="other">"%1$s conflicts · Resolve"</item>

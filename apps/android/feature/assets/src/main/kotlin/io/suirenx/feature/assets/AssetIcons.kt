@@ -77,7 +77,7 @@ internal val assetIconOptions = listOf(
     AssetIconOption("mouse", "copy_mouse", R.drawable.fluent_computer_mouse_3d, "digital"),
     AssetIconOption("printer", "copy_printer", R.drawable.fluent_printer_3d, "digital"),
     AssetIconOption("television", "copy_tv", R.drawable.fluent_television_3d, "digital"),
-    AssetIconOption("speaker", "copy_speaker", R.drawable.fluent_speaker_high_volume_3d, "digital"),
+    AssetIconOption("speaker", "copy_speaker", R.drawable.suiren_speaker, "digital"),
     AssetIconOption("microphone", "copy_microphone", R.drawable.fluent_microphone_3d, "digital"),
     AssetIconOption("battery", "copy_battery", R.drawable.fluent_battery_3d, "digital"),
     AssetIconOption("monitor", "copy_monitor", R.drawable.suiren_monitor, "digital"),

@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -184,16 +185,25 @@ internal fun lastSyncLabel(status: io.suirenx.core.domain.RemoteSyncStatus): Str
 
 @Composable
 internal fun SyncStatistics(status: io.suirenx.core.domain.RemoteSyncStatus) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(lastSyncLabel(status) to uiText(CopyR.string.copy_last_success), uiQuantity(CopyR.plurals.copy_count_items, status.pendingOperations) to uiText(CopyR.string.copy_pending),
-            uiQuantity(CopyR.plurals.copy_count_items, status.conflicts.size + status.expiryConflicts.size) to uiText(CopyR.string.copy_conflicts)).forEach { (value, label) ->
-            Surface(Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Caption(label)
+            uiQuantity(CopyR.plurals.copy_count_items, status.conflicts.size + status.expiryConflicts.size) to uiText(CopyR.string.copy_conflicts)).forEachIndexed { index, (value, label) ->
+            Surface(Modifier.weight(1f).fillMaxHeight().testTag("sync.stat.$index"), shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(value, fontSize = 14.sp, lineHeight = 18.sp, minLines = 2, fontWeight = FontWeight.SemiBold)
+                    Text(label, fontSize = 11.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun SyncServerInfo(server: BackendServer?, url: String?) {
+    Column(Modifier.fillMaxWidth().testTag("sync.server"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(uiText(CopyR.string.copy_current_server), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        server?.name?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+        Text(url ?: uiText(CopyR.string.copy_not_selected_optional), fontSize = 12.sp, lineHeight = 17.sp)
     }
 }
 
