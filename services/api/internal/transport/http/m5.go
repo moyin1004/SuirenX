@@ -827,13 +827,28 @@ func (m *m5Handlers) ownerID(c *app.RequestContext) (string, error) {
 }
 
 func (m *m5Handlers) superadminID(c *app.RequestContext) (string, error) {
-	ownerID, err := m.ownerID(c)
+	return superadminActor(c)
+}
+
+// superadminActor reads the verified session placed by withM5Auth. It is used
+// by handlers that are registered outside the generated M5 route table.
+func superadminActor(c *app.RequestContext) (string, error) {
+	ownerID, err := ownerIDFromContext(c)
 	if err != nil {
 		return "", err
 	}
 	role, _ := c.Get(authRoleContextKey)
 	if role != auth.RoleSuperadmin {
 		return "", auth.ErrSuperadminRequired
+	}
+	return ownerID, nil
+}
+
+func ownerIDFromContext(c *app.RequestContext) (string, error) {
+	value, exists := c.Get(authOwnerIDContextKey)
+	ownerID, ok := value.(string)
+	if !exists || !ok || ownerID == "" {
+		return "", auth.ErrInvalidToken
 	}
 	return ownerID, nil
 }

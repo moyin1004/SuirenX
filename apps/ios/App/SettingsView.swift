@@ -2,8 +2,30 @@ import SwiftUI
 import UniformTypeIdentifiers
 import SuirenCore
 
+enum ToolMode: String, CaseIterable, Identifiable {
+    case home, toolsOnly = "tools_only", disabled
+    var id: String { rawValue }
+    var titleKey: String { "tools.mode." + rawValue }
+    var descriptionKey: String { titleKey + ".description" }
+}
+enum AppTool: String, CaseIterable, Identifiable {
+    case expiry
+    var id: String { rawValue }
+    var titleKey: String { switch self { case .expiry: return "ui.supplies_expiry" } }
+    var preferenceKey: String { "tools.\(rawValue).mode" }
+    var savedMode: ToolMode {
+        let defaults = UserDefaults.standard
+        if let raw = defaults.string(forKey: preferenceKey), let mode = ToolMode(rawValue: raw) { return mode }
+        switch self {
+        case .expiry:
+            if defaults.object(forKey: "tools.expiry.enabled") as? Bool == false { return .disabled }
+            return defaults.object(forKey: "tools.expiry.card") as? Bool == false ? .toolsOnly : .home
+        }
+    }
+}
+
 enum SettingsDestination: Hashable {
-    case account, sync, backup, appearance, language, expiryPreferences, servers, schedule, conflicts, about, license
+    case account, sync, backup, appearance, language, tools, expiryPreferences, servers, schedule, conflicts, about, license
     case server(String)
 }
 struct SettingsDestinationView: View {
@@ -15,6 +37,7 @@ struct SettingsDestinationView: View {
         case .sync: SyncSettingsView()
         case .backup: BackupView()
         case .appearance: AppearanceView()
+        case .tools: ToolSettingsView()
         case .language: LanguageView()
         case .expiryPreferences: ExpiryPreferencesView()
         case .servers: ServersView()
@@ -51,6 +74,8 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsDestination.appearance) { settingsRow(L10n.text("ui.appearance"), subtitle: model.settings.theme == "system" ? L10n.text("ui.follow_system") : model.settings.theme == "dark" ? L10n.text("ui.dark") : L10n.text("ui.light"), icon: "circle.lefthalf.filled") }.accessibilityIdentifier("settings.row.外观")
                     Divider()
                     NavigationLink(value: SettingsDestination.language) { settingsRow(L10n.text("settings.language"), subtitle: LanguageView.currentLanguage, icon: "globe") }.accessibilityIdentifier("settings.row.language")
+                    Divider()
+                    NavigationLink(value: SettingsDestination.tools) { settingsRow(L10n.text("tools.settings"), subtitle: L10n.text("tools.settings_summary"), icon: "square.grid.2x2") }.accessibilityIdentifier("settings.tools")
                     Divider()
                     NavigationLink(value: SettingsDestination.expiryPreferences) { settingsRow(L10n.text("ui.expiry_reminders"), subtitle: L10n.count("ui.mark_as_due_soon_days_in_advance", model.settings.soonDays), icon: "calendar.badge.clock") }.accessibilityIdentifier("settings.row.用品临期提醒")
                 }.sxCard(padding: 0)
@@ -426,5 +451,45 @@ private struct LanguageView: View {
                 }.accessibilityIdentifier("language.openSettings")
             } footer: { Text(L10n.text("settings.language.help")) }
         }.navigationTitle(L10n.text("settings.language"))
+    }
+}
+
+private struct ToolSettingsView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(L10n.text("tools.settings_description")).font(.subheadline).foregroundStyle(.secondary)
+                ForEach(AppTool.allCases) { tool in ToolOptionsSection(tool: tool) }
+            }.sxPage()
+        }.navigationTitle(L10n.text("tools.settings"))
+    }
+}
+private struct ToolOptionsSection: View {
+    let tool: AppTool
+    @AppStorage private var storedMode: String
+    init(tool: AppTool) {
+        self.tool = tool
+        _storedMode = AppStorage(wrappedValue: tool.savedMode.rawValue, tool.preferenceKey)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.text(tool.titleKey)).font(.subheadline.weight(.semibold))
+            VStack(spacing: 0) {
+                ForEach(ToolMode.allCases) { mode in
+                    if mode != ToolMode.allCases.first { Divider() }
+                    Button { storedMode = mode.rawValue } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(L10n.text(mode.titleKey)).font(.subheadline.weight(.medium))
+                                Text(L10n.text(mode.descriptionKey)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 8)
+                            Image(systemName: storedMode == mode.rawValue ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
+                        }.padding(16).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("tools.\(tool.rawValue).\(mode.rawValue)")
+                        .accessibilityAddTraits(storedMode == mode.rawValue ? .isSelected : [])
+                }
+            }.sxCard(padding: 0)
+        }
     }
 }

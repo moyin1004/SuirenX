@@ -1,0 +1,7 @@
+# config-sync: one row that adds the config-sync tool and its credential flow.
+# Configure serverUrl and space here; the token is never configuration.
+- insert:
+    - id: config-sync
+      name: '@suirenx/dsh-config-sync'
+      config: {}
+      inject: [tools]

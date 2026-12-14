@@ -38,6 +38,7 @@ fun SettingsRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeViewModel: ThemeSettingsViewModel = hiltViewModel()
     val theme by themeViewModel.theme.collectAsStateWithLifecycle()
+    val toolPreferences by io.suirenx.core.ui.localization.rememberToolPreferences()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { viewModel.refreshLocalSummary() }
@@ -80,6 +81,8 @@ fun SettingsRoute(
     }
     BackendSettingsScreen(
         state = state,
+        toolPreferences = toolPreferences,
+        onToolModeChanged = { tool, mode -> io.suirenx.core.ui.localization.ToolPreferences.select(context, tool, mode) },
         onAddressChanged = viewModel::onAddressChanged,
         onNameChanged = viewModel::onNameChanged,
         onSave = viewModel::save,

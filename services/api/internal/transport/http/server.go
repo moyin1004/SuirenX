@@ -8,6 +8,9 @@ import (
 	handlers "github.com/moyin1004/suirenx/services/api/biz/handler/v1"
 	"github.com/moyin1004/suirenx/services/api/biz/router"
 	"github.com/moyin1004/suirenx/services/api/internal/auth"
+	configsyncrepository "github.com/moyin1004/suirenx/services/api/internal/configsync/repository"
+	configsyncservice "github.com/moyin1004/suirenx/services/api/internal/configsync/service"
+	configsynctransport "github.com/moyin1004/suirenx/services/api/internal/configsync/transport"
 	"github.com/moyin1004/suirenx/services/api/internal/domain"
 	"github.com/moyin1004/suirenx/services/api/internal/repository"
 	"github.com/moyin1004/suirenx/services/api/internal/service"
@@ -29,7 +32,10 @@ const (
 	httpMaxRequestBodySize = 6*int(domain.MaxConfigContentBytes) + (2 << 20)
 )
 
-type Server struct{ h *server.Hertz }
+type Server struct {
+	h                 *server.Hertz
+	configSyncEnabled bool
+}
 
 type ServerOption func(*Server, *server.Hertz)
 
@@ -55,6 +61,29 @@ func WithM5(db *gorm.DB, jwtSecret string) ServerOption {
 	}
 }
 
+// WithConfigSync mounts the generic config-sync protocol and its superadmin
+// console. The admin token is configured out of band; without this option the
+// endpoints are not registered at all.
+func WithConfigSync(db *gorm.DB, adminToken string) ServerOption {
+	return func(s *Server, h *server.Hertz) {
+		s.configSyncEnabled = true
+		sqlDB, err := db.DB()
+		if err != nil {
+			panic(err)
+		}
+		configService, err := configsyncservice.New(configsyncrepository.NewSQLite(sqlDB), adminToken)
+		if err != nil {
+			panic(err)
+		}
+		configsynctransport.Register(h, configService, 0)
+		admin := &configSyncAdmin{
+			service: configService,
+			audit:   service.NewAdminService(repository.NewGormAuthRepository(db)),
+		}
+		admin.register(h)
+	}
+}
+
 func NewServer(address string, assets *service.AssetService, options ...ServerOption) *Server {
 	h := server.Default(
 		server.WithHostPorts(address),
@@ -69,6 +98,13 @@ func NewServer(address string, assets *service.AssetService, options ...ServerOp
 	for _, option := range options {
 		option(s, h)
 	}
+	h.GET("/api/v1/admin/config-sync/capabilities", func(_ context.Context, c *app.RequestContext) {
+		if _, err := superadminActor(c); err != nil {
+			writeM5Error(c, err)
+			return
+		}
+		c.JSON(consts.StatusOK, map[string]any{"enabled": s.configSyncEnabled})
+	})
 	h.GET("/healthz", func(_ context.Context, c *app.RequestContext) {
 		c.JSON(consts.StatusOK, map[string]any{"status": "ok", "asset_sale_price": true})
 	})

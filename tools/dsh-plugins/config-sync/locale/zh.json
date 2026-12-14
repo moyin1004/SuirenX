@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "配置同步",
+    "description": "把 DSH 与其他应用的配置同步到你自己控制的服务器。",
+    "detail": "docs/DETAIL.md"
+  }
+}

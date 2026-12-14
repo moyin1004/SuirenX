@@ -63,7 +63,7 @@ class AssetsViewModelTest {
         assertEquals(0, uploads)
     }
 
-    @Test fun filteredOverviewFollowsStatusAndTagsWhileHomeRemainsGlobal() {
+    @Test fun filteredOverviewFollowsStatusAndTagsWhileHomeOnlyIncludesActive() {
         val active = Asset("active", "Desk", 10_000, LocalDate.now(), AssetStatus.Active, "", 10, 1_000, tags = listOf("工作"))
         val personal = active.copy(id = "personal", name = "Camera", priceCents = 20_000, dailyCostCents = 2_000, tags = listOf("旅行"))
         val retired = active.copy(id = "retired", status = AssetStatus.Retired, priceCents = 3_000)
@@ -79,17 +79,17 @@ class AssetsViewModelTest {
         assertEquals(1, tagged.filteredOverview.totalCount)
         val retiredState = tagged.copy(selectedFilter = AssetFilter.Retired)
         assertEquals(3_000L, retiredState.filteredOverview.totalPriceCents)
-        assertEquals(0L, retiredState.filteredOverview.totalDailyCostCents)
+        assertEquals(1_000L, retiredState.filteredOverview.totalDailyCostCents)
         assertEquals(1, retiredState.filteredOverview.retiredCount)
         val archiveState = tagged.copy(selectedFilter = AssetFilter.Archived)
         assertEquals(4_000L, archiveState.filteredOverview.totalPriceCents)
-        assertEquals(0L, archiveState.filteredOverview.totalDailyCostCents)
+        assertEquals(1_000L, archiveState.filteredOverview.totalDailyCostCents)
         assertEquals(0, archiveState.filteredOverview.activeCount)
         assertEquals(1, archiveState.filteredOverview.totalCount)
         val all = initial.copy(selectedFilter = AssetFilter.All)
         assertEquals(setOf("active", "personal", "retired", "archived"), all.visibleAssets.map { it.id }.toSet())
         assertEquals(37_000L, all.filteredOverview.totalPriceCents)
-        assertEquals(3_000L, all.filteredOverview.totalDailyCostCents)
+        assertEquals(5_000L, all.filteredOverview.totalDailyCostCents)
         assertEquals(4, all.filteredOverview.totalCount)
         assertEquals(2, all.filteredOverview.activeCount)
         assertEquals(1, all.filteredOverview.retiredCount)
@@ -101,13 +101,13 @@ class AssetsViewModelTest {
         assertEquals(0L, empty.filteredOverview.totalPriceCents)
         assertEquals(0, empty.filteredOverview.totalCount)
         for (state in listOf(initial, tagged, retiredState, archiveState, all, allTagged, empty)) {
-            assertEquals(33_000L, state.overview.totalPriceCents)
+            assertEquals(30_000L, state.overview.totalPriceCents)
             assertEquals(3_000L, state.overview.totalDailyCostCents)
-            assertEquals(3, state.overview.totalCount)
+            assertEquals(2, state.overview.totalCount)
         }
     }
 
-    @Test fun overviewCoversAllAssetsButDailyCostOnlyActive() = runTest(dispatcher) {
+    @Test fun homeOverviewOnlyIncludesUnarchivedActiveAssets() = runTest(dispatcher) {
         val repo = FakeRepository().apply {
             seed(Asset("a1", "MacBook", 1_000_000, LocalDate.now(), AssetStatus.Active, "", 10, 5_000))
             seed(Asset("a2", "Kindle", 300_000, LocalDate.now(), AssetStatus.Retired, "", 300, 1_000))
@@ -116,11 +116,11 @@ class AssetsViewModelTest {
         advanceUntilIdle()
 
         val overview = vm.uiState.value.overview
-        assertEquals(1_300_000L, overview.totalPriceCents)
+        assertEquals(1_000_000L, overview.totalPriceCents)
         assertEquals(5_000L, overview.totalDailyCostCents)
         assertEquals(1, overview.activeCount)
-        assertEquals(1, overview.retiredCount)
-        assertEquals(2, overview.totalCount)
+        assertEquals(0, overview.retiredCount)
+        assertEquals(1, overview.totalCount)
     }
 
     @Test fun filterChipsApplyLocallyWithoutRefetch() = runTest(dispatcher) {
@@ -142,7 +142,7 @@ class AssetsViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("One", "Two"), vm.uiState.value.visibleAssets.map { it.name })
         // The overview stays global regardless of the selected chip.
-        assertEquals(3, vm.uiState.value.overview.totalCount)
+        assertEquals(2, vm.uiState.value.overview.totalCount)
         assertEquals(callsAfterLoad, repo.listCalls)
     }
 
@@ -236,8 +236,8 @@ class AssetsViewModelTest {
         assertEquals(AssetFilter.Active, list.uiState.value.selectedFilter)
         assertTrue(list.uiState.value.visibleAssets.isEmpty())
         assertEquals(0, list.uiState.value.overview.activeCount)
-        assertEquals(1, list.uiState.value.overview.retiredCount)
-        assertEquals(10000L, list.uiState.value.overview.totalPriceCents)
+        assertEquals(0, list.uiState.value.overview.retiredCount)
+        assertEquals(0L, list.uiState.value.overview.totalPriceCents)
         assertEquals(0L, list.uiState.value.overview.totalDailyCostCents)
         detail.openStatusDialog()
         detail.saveStatus()

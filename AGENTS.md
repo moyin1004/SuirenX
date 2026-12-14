@@ -42,7 +42,9 @@ repository boundaries.
 - `apps/ios/Sources/SuirenCore`: Swift domain models, SQLite, backups, HTTP JSON and sync coordinator.
 - `apps/ios/Tests` / `apps/ios/UITests`: host core tests and isolated iPhone/iPad UI acceptance.
 - `api/proto`: Protobuf API definitions used by every client/server language.
-- `services/api`: Hertz API, domain services, GORM repository, and SQLite.
+- `services/api`: Hertz API, domain services, GORM repository, and SQLite; the
+  generic `/v2` config-sync protocol and its superadmin console live under
+  `internal/configsync` and are enabled by `CONFIG_SYNC_ADMIN_TOKEN`.
 - `build-logic`: Gradle convention plugins. Prefer changing shared Android
   configuration here instead of copying it into module build files.
 - `docs`: architecture notes and the project task list.
@@ -169,6 +171,11 @@ support before adding another annotation-processing dependency.
   62 MiB) in the transport to allow worst-case JSON string escaping. Keep
   decoded content validation in the service and the derived wire cap aligned.
 - Keep derived values such as held days and daily cost in the service layer.
+- Keep config-sync generic: the server treats a space as an opaque tenant and
+  never learns which application owns it. Mount `/v2` and its superadmin console
+  only when `CONFIG_SYNC_ADMIN_TOKEN` is set; device tokens and pairing codes are
+  stored as digests, an admin token is separate from JWT sessions, and the Web
+  console must never expose token hashes or a token after its one-time display.
 - Add service unit tests for business rules and transport integration tests for
   each new endpoint.
 

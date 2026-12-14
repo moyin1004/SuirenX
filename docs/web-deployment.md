@@ -49,6 +49,7 @@ SUIRENX_ADMIN_USERNAME=<初始管理员用户名>
 SUIRENX_ADMIN_PASSWORD=<初始管理员密码>
 SUIRENX_DATABASE_PATH=/var/lib/suirenx/data/suirenx.db
 SUIRENX_HTTP_ADDRESS=127.0.0.1:8888
+CONFIG_SYNC_ADMIN_TOKEN=<至少16字节的随机值>
 ```
 
 服务首次启动时读取管理员用户名和密码。账号不存在时，应用在内存中用 bcrypt 生成密码散列，并将用户名、角色和散列写入 SQLite `accounts` 表的 `username`、`role`、`password_hash` 字段；数据库不保存该初始密码的明文。后续普通重启不会用环境变量覆盖已存在的管理员密码。若用户名已被普通账号占用，引导失败并拒绝管理员登录。
@@ -64,6 +65,18 @@ SUIRENX_HTTP_ADDRESS=127.0.0.1:8888
 命令会从标准输入读取一行新密码，不接受命令行密码参数。新密码限制与初始管理员密码相同。密码轮换不会撤销已经签发的 JWT；这些 token 仍会在自然过期前有效。
 
 账号停用（`PATCH /api/v1/admin/accounts/{id}/status`）与注销一样只阻止后续登录，不会使已签发 token 失效。JWT 有效期固定 30 天，服务端不保存会话状态。凭据泄漏或设备丢失后需要立即切断访问时，唯一手段是轮换 `SUIRENX_JWT_SECRET` 并重启服务：此后所有旧 token 都会因签名校验失败被拒绝，代价是所有用户（含管理员）都必须重新登录。轮换密钥前先确认现有用户仍持有可用密码，不要把密钥轮换当作日常操作。
+
+## 配置同步服务
+
+设置 `CONFIG_SYNC_ADMIN_TOKEN` 后，同一个 SuirenX 进程还会提供通用配置同步协议（`/v2`）和超管 Web 管理页（`#configsync`）。未设置时这两组能力不注册，产品 API 不受影响；token 少于 16 字节会拒绝启动。该管理 token 只用于创建空间和应急脚本，不进入客户端，也不写入数据库。
+
+- `POST /v2/spaces` 需要 `Authorization: Bearer <CONFIG_SYNC_ADMIN_TOKEN>`；普通客户端使用各自设备 token。
+- `POST /v2/pair` 是唯一的匿名端点：配对码 5 分钟内有效、单次使用、只存散列，并按码散列和真实 TCP 对端地址限流；不要用 `X-Forwarded-For` 作为限流键。
+- 设备 token、配对码都只保存 SHA-256 散列；设备可单独撤销（保留记录）或删除（清理记录），两种情况旧 token 都立即返回 401。
+- 空间名是客户端约定（如 `dsh/desktop`、`opencode/global`），服务器不解析、不要求目标应用。删除空间会删除版本、设备和配对码；未被引用的 blob 暂不自动回收。
+- 单次提交的 JSON 信封上限 48 MiB（传输层全局上限 62 MiB），单个 blob 上限 16 MiB；正文应只包含客户端已脱敏的配置文件。
+- Web 管理页只对超级管理员可见。创建空间后设备 token 只显示一次；页面可下载 head 文件、查看设备/版本、生成配对码并撤销设备。所有写操作写入现有管理员审计日志。
+- 部署在公网时必须由 HTTPS 终止点代理；不要直接暴露明文 HTTP。
 
 ## 进程管理
 
@@ -171,7 +184,7 @@ sha256sum /path/to/repository/services/api/internal/transport/http/webui/app.js
 3. 检查服务进程状态、`/healthz`、Web 首页和静态资源，再执行管理员登录及关键业务验收。
 4. 定期在隔离环境执行数据库恢复演练。备份包括账号密码散列、配置正文、token 散列及业务数据，应按含敏感资料处理；JWT 密钥和外部部署秘密需按各自的密钥备份策略保管。
 
-SQLite 数据库包含账号密码散列、资产/用品、同步事件、配置正文、token 散列、授权范围和管理员审计记录。当前版本不启用数据库静态加密；主机存储和备份介质需要适当的访问控制与加密保护。
+SQLite 数据库包含账号密码散列、资产/用品、同步事件、配置正文、配置同步空间/文件/设备散列、token 散列、授权范围和管理员审计记录。当前版本不启用数据库静态加密；主机存储和备份介质需要适当的访问控制与加密保护。
 
 ## 部署验收
 

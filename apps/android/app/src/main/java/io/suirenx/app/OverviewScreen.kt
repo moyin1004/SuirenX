@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import io.suirenx.core.ui.localization.rememberToolPreferences
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.suirenx.core.ui.theme.SuirenNumberFont
@@ -51,10 +52,12 @@ internal fun OverviewRoute(
     onSync: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val preferences by rememberToolPreferences()
     val assets by assetsViewModel.uiState.collectAsStateWithLifecycle()
     val expiry by expiryViewModel.uiState.collectAsStateWithLifecycle()
     OverviewScreen(assets, expiry, onAssets, onSupplies, onSync,
-        onRefresh = { assetsViewModel.refresh(); expiryViewModel.refresh() }, modifier = modifier)
+        onRefresh = { assetsViewModel.refresh(); expiryViewModel.refresh() }, modifier = modifier,
+        preferences = preferences)
 }
 
 @Composable
@@ -66,6 +69,7 @@ internal fun OverviewScreen(
     onSync: (Boolean) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    preferences: io.suirenx.core.ui.localization.ToolDisplayPreferences = io.suirenx.core.ui.localization.ToolDisplayPreferences(),
 ) {
     val reminders = expiry.items.filter { it.bucket(LocalDate.now(), expiry.soonDays) in setOf(ExpiryBucket.Expired, ExpiryBucket.DueToday, ExpiryBucket.ExpiringSoon) }
     val currency = moneyFormat(minimumFractionDigits = 0)
@@ -87,9 +91,9 @@ internal fun OverviewScreen(
                     SummaryValue(uiText(CopyR.string.copy_active), if (assets.isLoading || assets.errorMessage != null) "—" else "${assets.overview.activeCount}", Modifier.weight(1f))
                     SummaryValue(uiText(CopyR.string.copy_active_assets_cost_per_day), if (assets.isLoading || assets.errorMessage != null) "—" else currency.format(java.math.BigDecimal.valueOf(assets.overview.totalDailyCostCents, 2)), Modifier.weight(1f))
                 }
-                OverviewFooter(uiText(CopyR.string.copy_view_all_assets), if (assets.isLoading || assets.errorMessage != null) "" else uiQuantity(CopyR.plurals.copy_count_unarchived, assets.overview.totalCount))
+                OverviewFooter(uiText(CopyR.string.copy_view_all_assets), if (assets.isLoading || assets.errorMessage != null) "" else uiQuantity(CopyR.plurals.home_active_count, assets.overview.totalCount))
             }
-            OverviewCard(onClick = onSupplies) {
+            if (preferences.expiryEnabled && preferences.expiryCard) OverviewCard(onClick = onSupplies) {
                 OverviewHeading(uiText(CopyR.string.copy_expiry_items), Icons.Default.Warning,
                     when { expiry.loading -> uiText(CopyR.string.copy_loading); expiry.error != null -> uiText(CopyR.string.copy_unable_to_load); else -> "${reminders.size}" },
                     if (expiry.loading || expiry.error != null) "" else uiText(CopyR.string.copy_need_attention))
@@ -97,7 +101,7 @@ internal fun OverviewScreen(
                 OverviewFooter(uiText(CopyR.string.copy_manage_expiry_items), uiText(CopyR.string.copy_1_tool))
             }
         }
-        if (assets.errorMessage != null || expiry.error != null) {
+        if (assets.errorMessage != null || (preferences.expiryEnabled && preferences.expiryCard && expiry.error != null)) {
             Text(uiText(CopyR.string.copy_some_data_could_not_load_use_refresh_to_try_again), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             TextButton(onClick = onRefresh) { Text(uiText(CopyR.string.copy_retry_loading)) }
         }

@@ -22,6 +22,8 @@ Compose / ViewModel → 领域仓储 → Room 业务表 + 同步日志（同一�
 
 服务端公开健康、认证、Android 增量同步、版本化 Web 业务 API 和超管管理 API。Web 业务路由与 Android 同步路由分开授权；Web 写入通过现有版本化同步服务提交，资产/用品行、版本和同步事件在同一事务内更新。IDL 在 api/proto，services/api/scripts/generate.sh 固定 hz v0.9.7 从 m5.proto 生成路由和模型；业务 handler 适配到服务实例。
 
+通用配置同步是同一 Go 服务里的独立纵向切片：`services/api/internal/configsync` 只依赖 space/tree/blob/revision，不解释目标应用；`/v2` 路由仅在设置 `CONFIG_SYNC_ADMIN_TOKEN` 时注册，和 JWT 账号体系分开授权。设备 token、一次性配对码只存 SHA-256 散列，配对按码散列和真实对端地址限流；管理页位于现有 Web 的超管 `#configsync` 路由，管理动作进入管理员审计日志。协议与客户端见 [PROTOCOL.md](../tools/dsh-plugins/config-sync/PROTOCOL.md)。
+
 超管由 `SUIRENX_ADMIN_USERNAME` / `SUIRENX_ADMIN_PASSWORD` 首次引导，账号密码散列保存在 SQLite。配置文件以永久 opaque key 标识，正文存于服务端数据库；API token 仅保存安全散列，并通过关联表限制可读配置 key。token 内容 API 返回 UTF-8 原文并禁止缓存。超管动作写入 `admin_audit_log`（账号启停、密码轮换、配置与 token 变更、服务器设置，以及超管改动其它账号的资产/用品），只保留最近 `domain.AdminAuditRetentionLimit` 条，并由 `GET /api/v1/admin/audit-log` 只读展示；日志不写入凭据或配置正文，除该只读查询外没有写入口。Web 部署和日志脱敏要求见 [web-deployment.md](web-deployment.md)。
 
 协议采用 snake_case HTTP JSON、整数 cents、YYYY-MM-DD 日期、RFC 3339 时间、字符串状态、显式零值和空数组，不使用 canonical protojson。资产与用品独立游标，版本号来自服务器，设备时间不用于决定覆盖顺序。

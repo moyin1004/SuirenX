@@ -83,3 +83,13 @@ test('dictionaries have matching semantic keys, parameters and complete explicit
   for(const match of source.matchAll(/\btr\('([^']+)'/g))assert.ok(messages.en[match[1]],match[1]);
   assert.doesNotMatch(source,/data\?\.(error|message)/);
 });
+
+test('Home asset metrics exclude retired and archived records',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
+  const home=source.split('\n').find(line=>line.startsWith('function home()'));
+  const metrics=[];
+  const context=vm.createContext({state:{assets:[{status:'ACTIVE',price_cents:100,daily_cost_cents:10},{status:'RETIRED',price_cents:200,daily_cost_cents:20},{status:'ACTIVE',archived_at:'2026-11-01',price_cents:300,daily_cost_cents:30}],expiry:[]},
+    tr:key=>key,number:String,money:String,metric:(key,value)=>{metrics.push([key,value]);return ''},frame:()=>{},expiryBucket:()=>''});
+  vm.runInContext(home+';home();',context);
+  assert.deepEqual(metrics.slice(0,3),[['home.assetCount','1'],['home.purchaseTotal','100'],['home.activeDailyCost','10']]);
+});

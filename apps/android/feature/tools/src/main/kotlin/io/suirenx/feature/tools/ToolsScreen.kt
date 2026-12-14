@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import io.suirenx.core.ui.localization.rememberToolPreferences
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
@@ -31,6 +33,7 @@ fun ToolsRoute(
     modifier: Modifier = Modifier,
     pendingCount: Int? = null,
 ) {
+    val preferences by rememberToolPreferences()
     Column(
         modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp).padding(bottom = 110.dp),
@@ -42,7 +45,7 @@ fun ToolsRoute(
             Text(uiText(CopyR.string.copy_start_with_one_tool_and_grow_your_personal_workflow), fontSize = 13.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(
+            if (preferences.expiryEnabled) Surface(
                 onClick = onOpenExpiry,
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -58,7 +61,7 @@ fun ToolsRoute(
                 ToolEntry(uiText(CopyR.string.copy_more_tools), uiText(CopyR.string.copy_more_everyday_tools_will_appear_here), uiText(CopyR.string.copy_coming_later), Icons.Default.Refresh, false)
             }
         }
-        Text(uiText(CopyR.string.copy_tools_have_their_own_entry_expiry_summaries_also_appear_on), fontSize = 11.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(uiText(if (preferences.expiryEnabled) CopyR.string.home_cards_description else CopyR.string.expiry_tool_disabled), fontSize = 11.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

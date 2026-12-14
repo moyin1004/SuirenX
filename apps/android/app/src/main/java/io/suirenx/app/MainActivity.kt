@@ -194,7 +194,9 @@ private fun SuirenXApp() {
         }
         composable(Routes.EXPIRY) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                ExpiryRoute(onBack = { navController.popBackStack() })
+                val preferences by io.suirenx.core.ui.localization.rememberToolPreferences()
+                if (preferences.expiryEnabled) ExpiryRoute(onBack = { navController.popBackStack() })
+                else androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) { Text(uiText(CopyR.string.expiry_tool_disabled)) }
                 FloatingTabBar(
                     currentRoute = HomeTab.Tools.route,
                     onTabSelected = { tab ->

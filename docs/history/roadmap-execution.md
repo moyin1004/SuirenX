@@ -895,3 +895,72 @@ Android 以真实 `activeUrl` 和已保存名称只读显示服务器，未选�
 升级前停止应用，在受限临时目录保存本机业务数据库及原 APK，不导出认证凭据。使用定向 `adb install -r` 覆盖安装，结果 `Success`。启动前核验 UID、首次安装时间与数据目录保持原值，全部本机表的记录数及内容摘要一致，SQLite integrity 为 `ok`。随后冷启动返回 `Status: ok`，进程与前台 Activity 均确认为当前应用。详细备份和设备证据保存在本机受限目录，不提交个人数据。
 
 本次完成交付、数据连续性及启动检查；同步设置和图标的完整实体交互未在此轮重新执行，保留此前模拟器回归边界。没有操作 iPhone/iPad，也没有发布或部署。
+
+
+## 2026-11-13：v0.1.5 首页、分组统计与工具开关
+
+从 `main` 创建 `codex/v0.1.5`，保留开始时已有的需求文档修改。通过 OpenDesign 文件编辑更新既有唯一 `suirenx-asset-ui-redesign/suirenx-asset-redesign.html` 至 Version 94；实际浏览器核对首页仅服役中金额、卡片展示开关、隐藏后入口仍可达及设置独立启用开关。原稿旧存储读取补上异常处理，以兼容内嵌预览。
+
+Android/iOS 首页资产集合统一为未归档且服役中；资产页在当前分组、标签及搜索的可见集合内累加单条日均成本，退役和归档沿用单条既有计算值。首页卡片展示与工具启用独立保存到设备显示偏好，默认均为开启，关闭工具隐藏工具页和首页使用入口，并拦截已恢复的用品路由。重新启用不覆盖原卡片选择，不删除或修改业务记录、同步元数据与 JSON 备份。当前可控制的已有工具是用品期限；不增加工具类别。Web 没有对应工具设置页，本轮仅同步首页名称和未归档服役中金额、数量、日均成本。
+
+共享版本改为 `0.1.5`，未消耗正式分发编号，未提交、推送、发布或部署，未向个人设备安装。
+
+验证：
+
+- Android Debug 与界面测试包构建通过；35 项资产单测通过（含退役/归档/全部/标签/空集合及首页独立统计）。隔离 `medium_phone` 模拟器 `OverviewScreenTest` 3 项和 `ToolPreferencesNavigationTest` 1 项通过，覆盖隐藏/恢复、停用/重新启用、真实设置与工具页入口、Activity 重建及偏好重新读取。
+- Swift 核心测试 31 项中 30 项通过、1 项跳过；通用 iOS Simulator 目标编译通过。新增开关持久化 UI 回归已编译，但模拟器启动测试运行器失败（Mach error -308，server died），不视为交互验收通过。
+- 根模块与 API 模块 Go 全量测试通过；Web 7 项测试通过（含首页排除退役/归档）；581 项 Android 双语资源检查及 `git diff --check` 通过。
+- Protobuf 未变更；本机缺少验证命令引用的 `hz@v0.9.7/protobuf/api/api.proto`，描述符检查未通过执行前置条件，没有替代或改写生成代码。
+
+剩余：iPhone/iPad 运行交互、新控件双语/窄屏/大字号视觉检查、个人设备保留数据升级及发布，继续列于当前待办。
+
+
+### 同日补查：本机 iOS 模拟器
+
+本机使用 Xcode 27.2，已有 iOS 26.5 / 27.1 运行时。单独启动原 iPhone 17 Pro（iOS 26.5），等待系统迁移和桌面就绪后，以 `-parallel-testing-enabled NO` 复跑 `testToolPreferencesKeepHomeChoiceAcrossRelaunch`：1 项通过，覆盖停用、应用重启、重新启用及保留首页卡片选择。测试结果为 `/tmp/suirenx-v015-xcode/Logs/Test/Test-SuirenX-2026.11.13_14-30-43-+0800.xcresult`，已导出并核对首页恢复截图。此次未改应用代码、未清空模拟器数据、未重启系统服务。原 Mach -308 未复现；尚不能区分启动时序、测试并行或临时系统状态的影响，不认定为 Xcode/运行时不兼容。
+
+随后原 iPad Pro 13-inch（M5，iOS 26.5）约 1 分 56 秒完成系统迁移和启动；同一串行 UI 回归 1 项通过（36.1 秒），结果为 `/tmp/suirenx-v015-xcode/Logs/Test/Test-SuirenX-2026.11.13_14-34-08-+0800.xcresult`。至此 iPhone/iPad 新开关默认布局下的运行回归均已补齐；双语、窄屏、大字号及个人实体设备补验继续保留。检查结束两台 iOS 模拟器保持启动，Android 模拟器未再启动。
+
+### 同日调整：工具设置统一为导航入口和选项
+
+维护者指出设置首页直接插入两个 checkbox 破坏一致性，并要求以后可容纳更多工具。最新方案替代前述布尔开关布局：先更新唯一 OpenDesign 主稿至 Version 96，实际预览确认「工具设置」复用现有图标、标题、说明、箭头的整行导航样式；进入后按工具分组，以「首页展示」「仅工具页」「停用」三个互斥选项表达使用方式。首页不再放卡片控制按钮或设置项。Android 复用现有 SettingsHomeLink / Choice，iOS 复用设置导航行及原生选择行。
+
+两端以稳定工具标识保存模式字符串，当前目录只包含用品期限；后续工具沿用目录及每项模式的设置列表，不预造工具条目。旧的启用/展示布尔值仅作兼容读取，映射为相同可见效果，新选择保存为模式。停用不删除业务数据，重新启用时明确选择首页展示或仅工具页；不更改账号、同步和业务备份。
+
+本轮 Android Debug/测试包构建、5 项隔离模拟器 UI 回归通过，覆盖旧偏好兼容、三种选项、页面重建及首页无控制项；iPhone/iPad 各 1 项设置导航和应用重启回归通过，真实选项页截图已核对。iPhone 结果为 `/tmp/suirenx-v015-xcode/Logs/Test/Test-SuirenX-2026.11.13_16-06-30-+0800.xcresult`，iPad 为 `/tmp/suirenx-v015-xcode/Logs/Test/Test-SuirenX-2026.11.13_16-07-42-+0800.xcresult`。590 项双语资源检查和 git diff --check 通过。双语、窄屏/大字号及实体设备完整验收继续保留。
+
+### 2026-11-28：个人 Android 手机覆盖安装
+
+维护者要求安装本轮新版。使用 scripts/package.py android 冻结身份并生成 v0.1.5 / Build 15 开发包，构建与包身份验证通过。确认与手机原 v0.1.4 / Build 14 使用相同 Debug 签名后原位覆盖安装，没有卸载或清空数据。安装前保存本地数据库安全快照（不含登录凭证）；安装前后 25 条资产、2 条用品、32 条同步记录及 1 条同步会话逐项摘要一致。新版冷启动返回成功，实际版本和进程已核对。本次为未提交开发版本的个人设备试用，未发布、推送或部署，未向业务记录写入验收数据。
+
+## 2026-12-13：配置同步服务端与 Web 管理（未发布）
+
+按维护者要求，没有新建独立服务：通用配置同步协议落在现有 `services/api`，由 `CONFIG_SYNC_ADMIN_TOKEN` 启用，和产品 API 共用一个 Hertz 进程和 SQLite 数据库。新增 `004_config_sync.sql`（空间、head、版本、blob、设备、一次性配对码），保持编号迁移、checksum 校验和事务回滚；设备 token 与配对码只存 SHA-256，配对按码散列和真实对端地址限流。客户端仍是 `tools/dsh-plugins/config-sync`，服务端把 space 当作不透明租户，协议不出现 DSH 或具体应用名。
+
+现有 Web 增加超管 `#configsync` 页：空间列表、head 文件下载、设备撤销、一次性配对码、最近版本与空间删除；中英文资源同步补齐。创建空间时 token 只展示一次，之后只存在散列；所有管理写操作进入现有管理员审计日志。管理接口在 `/api/v1/admin/config-sync/*`，只接受超级管理员 JWT，不暴露 token 散列。
+
+验证：`cd services/api && go test ./...` 覆盖协议/合并/授权/迁移升级与回滚、管理接口集成；`node --test` 通过 20 项插件测试和 Web 本地化测试；CLI 对真实服务端完成两台机器的 `init`、`push`、`pair`、`pull`、`push`、`pull`、`logout` 闭环。无头 Chrome 实测创建、查看、文件下载入口、配对码、撤销、删除和中英文切换，表格在 756 px 视口无横向溢出。插件已安装进 desktop profile：`config_sync` 工具注册，插件页图标、标题、详情文档正常，`pairing-code` 与 `paste-token` 授权 flow 均对真实服务端提交 grant。
+
+2026-12-13 晚些时候已部署到正式主机 `txsvr`：先在数据库副本上启动新二进制，确认迁移 004、`/v2/whoami` 与 Web 资源后，备份生产二进制、环境和 SQLite，再切换 Supervisor 进程；生产库 integrity 为 `ok`，外部 HTTPS 健康、`/v2/whoami`、管理能力接口和 Web 资源均通过，回滚备份保留。部署未改产品版本，仍为 v0.1.4。
+
+随后为 DSH 插件补上 `Plugins -> 配置同步` 详情页内嵌的配置区：服务器地址与空间是 volatile 设置，保存后立即生效；页面通过同源 Host 路由完成状态读取、配对码兑换和退出配对，不返回 token。修复了空间名直接拼进 credential record id 时含下划线被 Host 拒绝的问题（改为小写 slug + 短摘要），配置页因此可以直接保存并进入配对。配置页、Host 路由、服务端守卫和真实服务端配对/退出均验证通过；插件版本提升到 0.2.1。
+
+插件详情页又补上 **立即拉取/立即推送** 与 **定时同步** 设置（关闭/每分钟/每小时/每天）；定时任务复用 push 的双向合并，在已有同步运行时跳过，失败只写日志。Web 管理页设备表增加“删除”，与“撤销”分开：撤销保留记录并立即失效 token，删除同时清理设备记录，两者都写入管理员审计。服务端管理接口、Go 测试、插件 21 项测试和 Web 本地化测试通过；插件版本提升到 0.3.0。
+
+2026-12-13 再次部署到 `txsvr`：数据库和旧二进制先备份，随后在新二进制上用生产库副本验证健康、Web 资源和 `?purge=true` 设备删除接口，再切换 Supervisor。正式环境实测创建设备、删除设备（`204`、设备列表归零）并清理测试空间；外部 HTTPS 健康与 Web 资源正常，生产服务保持运行。
+
+未完成：OpenDesign 原稿未先更新（本轮无 OpenDesign 连接），属“先实现后补设计”；Obsidian/iTerm2 adapter 仍未在真实配置上验证。
+
+### 2026-12-13：v0.1.5 提交与配置同步分支合并
+
+维护者要求提交本轮实现并合并 `feat/dsh-plugins-config-sync`。v0.1.5 实现先以 `a5f4993` 提交（首页仅服役中、资产页按当前分组累加日均成本、设置页「工具设置」三种使用方式、共享版本 `0.1.5`），再以 `d852c31` 合并配置同步分支。合并仅在 `docs/history/roadmap-execution.md` 产生冲突：两端都在文件末尾追加记录，按时间顺序保留 v0.1.5 与配置同步两节，无代码冲突。
+
+合并后验证：根模块与 `services/api` 全量 Go 测试通过（含 `internal/configsync` 的 domain/service/transport 及 004 迁移升级、回滚和管理接口）；Web 本地化 7 项通过（含首页排除退役/归档）；Android 590 项双语资源检查与 `git diff --check` 通过；Android Debug 构建、`assets`/`core:ui` 单测及 Swift 核心 31 项（1 项集成跳过）均通过。未推送、发布或部署，未重新安装个人设备。
+
+### 2026-12-13：Web 管理页删除 head 文件并部署 txsvr
+
+`#configsync` 空间详情此前只能下载 head 文件，无法清掉旧空间里与机器相关的残留。新增 `DELETE /api/v1/admin/config-sync/file?space=&path=`（仅超级管理员）：校验相对 POSIX 路径，把目标从 head 的 entries 移到 tombstones 并发布新版本，blob 与历史版本保留；重复删除返回 404、非法路径 400，并写入 `CONFIG_SYNC_FILE_DELETED` 审计。Web 文件表增加“删除”按钮与中英文确认文案；服务层、管理端点与本地化测试补齐，`go test ./...` 全绿。
+
+同日按维护者要求部署到 `txsvr`：从提交 `399101d` 用 `git archive` 归档源码（根 `go.mod`/`version.go`/`version.xcconfig` 与 `services/api`），主机 Go 1.26.8 + CGO 构建并通过全量测试。切换前在隔离端口 18088 用生产库副本验证：健康、页头 `0.1.5`、`/web/app.js` 哈希与归档一致、超管登录、对 `dsh/desktop` 副本删除 `package.json` 返回 200 且 entries/tombstones/head 正确、删除缺失文件 404。备份 `backups/pre-head-delete-file-20261213T125427Z/`：旧二进制 `baccb93f…`、环境文件、532480 字节 SQLite；新二进制 `6b2b44ef…`。同时用本次源码重建并替换了停留在旧迁移版本的 `suirenx-admin-rotate`（`0b203010…`），旧工具对 004 库会拒绝启动。
+
+首次切换脚本在 `supervisorctl stop` 之后因状态查询返回非零被 `set -e` 中断，服务停止约 90 秒；随后补齐数据库备份、安装新二进制并启动。外部 HTTPS 复验：`/healthz` 200、页头 `0.1.5`、`/web/app.js` 与源码哈希一致、`DELETE /api/v1/admin/config-sync/file` 无会话 401、`/v2/whoami` 401。本轮无新迁移，生产库未写入验收数据；回滚只需恢复备份目录中的二进制与 SQLite。

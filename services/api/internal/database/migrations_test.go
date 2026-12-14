@@ -226,7 +226,7 @@ func TestRejectIncompatibleHistory(t *testing.T) {
 	for _, change := range []string{
 		"UPDATE schema_migrations SET checksum='changed' WHERE version=1",
 		"UPDATE schema_migrations SET name='renamed.sql' WHERE version=1",
-		"INSERT INTO schema_migrations VALUES(4,'future.sql','unknown','2026-09-05T00:00:00Z')",
+		fmt.Sprintf("INSERT INTO schema_migrations VALUES(%d,'future.sql','unknown','2026-09-05T00:00:00Z')", len(bundled(t))+1),
 	} {
 		t.Run(change, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "assets.db")
@@ -317,6 +317,37 @@ func TestBaselineMigrationRemainsFirstAndImmutable(t *testing.T) {
 	if len(migrations) < 1 || migrations[0].name != "001_init.sql" {
 		t.Fatalf("first migration must remain the immutable baseline: %+v", migrations)
 	}
+}
+
+func TestConfigSyncMigrationUpgradeAndRollback(t *testing.T) {
+	migrations := bundled(t)
+	if len(migrations) < 4 || migrations[3].name != "004_config_sync.sql" {
+		t.Fatalf("expected config-sync migration at version 4: %+v", migrations)
+	}
+	raw := openRaw(t, filepath.Join(t.TempDir(), "assets.db"))
+	// Existing deployments upgrade from the previous three migrations.
+	if err := migrate(context.Background(), raw, migrations[:3]); err != nil {
+		t.Fatal(err)
+	}
+	assertScalar(t, raw, "SELECT count(*) FROM sqlite_master WHERE name='config_spaces'", 0)
+	if err := migrate(context.Background(), raw, migrations); err != nil {
+		t.Fatal(err)
+	}
+	assertScalar(t, raw, "SELECT count(*) FROM sqlite_master WHERE name='config_spaces'", 1)
+	assertScalar(t, raw, "SELECT count(*) FROM sqlite_master WHERE name='config_devices'", 1)
+	assertScalar(t, raw, "SELECT count(*) FROM schema_migrations", len(migrations))
+
+	failed := append([]migration{}, migrations[:3]...)
+	failed = append(failed, testMigration(4, migrations[3].body+"\nTHIS IS NOT SQL;"))
+	rollbackDB := openRaw(t, filepath.Join(t.TempDir(), "rollback.db"))
+	if err := migrate(context.Background(), rollbackDB, migrations[:3]); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(context.Background(), rollbackDB, failed); err == nil {
+		t.Fatal("expected the config-sync upgrade to fail")
+	}
+	assertScalar(t, rollbackDB, "SELECT count(*) FROM sqlite_master WHERE name='config_spaces'", 0)
+	assertScalar(t, rollbackDB, "SELECT count(*) FROM schema_migrations", 3)
 }
 
 func TestSalePriceUpgradeAndRollbackPreservesRecords(t *testing.T) {

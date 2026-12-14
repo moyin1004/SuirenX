@@ -38,8 +38,11 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(query.apply(all).count, 1)
         query.filter = .all; query.tags = ["工作", "电脑"]; query.search = "laptop"
         let result = query.apply(all); XCTAssertEqual(result.count, 3)
-        let summary = AssetSummary(result); XCTAssertEqual(summary.totalCents, Decimal(Int64.max) * 3); XCTAssertEqual(summary.dailyCents, Decimal(Int64.max)); XCTAssertEqual(summary.active, 1)
+        let summary = AssetSummary(result); XCTAssertEqual(summary.totalCents, Decimal(Int64.max) * 3); XCTAssertEqual(summary.dailyCents, Decimal(Int64.max) * 3); XCTAssertEqual(summary.active, 1)
         query.filter = .archived; XCTAssertEqual(query.apply(all).map(\.id), ["c"])
+        XCTAssertEqual(AssetSummary(query.apply(all)).dailyCents, Decimal(Int64.max))
+        query.filter = .retired; XCTAssertEqual(AssetSummary(query.apply(all)).dailyCents, Decimal(Int64.max))
+        query.search = "missing"; XCTAssertEqual(AssetSummary(query.apply(all)).dailyCents, 0)
     }
     func testIncomingResponsePayloadDefaultsAreCompatible() throws {
         let data = Data(#"{"id":"one","name":"Asset","price_cents":0,"purchase_date":"2026-01-01","status":"ACTIVE"}"#.utf8)

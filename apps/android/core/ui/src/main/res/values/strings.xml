@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="copy_suirenx">"燧人"</string>
-    <string name="copy_overview">"总览"</string>
+    <string name="copy_overview">"首页"</string>
     <string name="copy_assets">"资产"</string>
     <string name="copy_tools">"工具"</string>
     <string name="copy_settings">"设置"</string>
@@ -608,4 +608,20 @@
     <string name="error_auth_password_mismatch">"两次密码不一致"</string>
     <string name="error_expiry_package_date">"包装到期日请输入有效日期，格式为 YYYY-MM-DD"</string>
     <string name="error_expiry_opened_date">"开封日请输入有效日期，格式为 YYYY-MM-DD"</string>
+    <string name="home_cards">首页卡片</string>
+    <string name="show_expiry_card">展示用品期限卡片</string>
+    <string name="home_cards_description">仅控制首页卡片展示，不影响工具启用。</string>
+    <string name="enable_expiry_tool">启用用品期限</string>
+    <string name="tool_enable_description">停用后隐藏使用入口，保留已有记录及首页展示偏好。</string>
+    <string name="expiry_tool_disabled">用品期限已停用，可在设置中重新启用。已有记录保留。</string>
+    <plurals name="home_active_count"><item quantity="one">%d 项服役中</item><item quantity="other">%d 项服役中</item></plurals>
+    <string name="tool_settings">工具设置</string>
+    <string name="tool_settings_summary">选择工具的使用与首页展示方式</string>
+    <string name="tool_settings_description">按工具选择使用方式，停用不会删除已有记录。</string>
+    <string name="tool_mode_home">首页展示</string>
+    <string name="tool_mode_home_description">启用工具，并在首页展示卡片。</string>
+    <string name="tool_mode_tools_only">仅工具页</string>
+    <string name="tool_mode_tools_only_description">启用工具，不在首页展示卡片。</string>
+    <string name="tool_mode_disabled">停用</string>
+    <string name="tool_mode_disabled_description">隐藏工具入口，保留已有记录。</string>
 </resources>

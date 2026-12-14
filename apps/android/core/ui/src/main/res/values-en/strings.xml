@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="copy_suirenx">"SuirenX"</string>
-    <string name="copy_overview">"Overview"</string>
+    <string name="copy_overview">"Home"</string>
     <string name="copy_assets">"Assets"</string>
     <string name="copy_tools">"Tools"</string>
     <string name="copy_settings">"Settings"</string>
@@ -608,4 +608,20 @@
     <string name="error_auth_password_mismatch">"Passwords do not match."</string>
     <string name="error_expiry_package_date">"Enter a valid package expiry date in YYYY-MM-DD format."</string>
     <string name="error_expiry_opened_date">"Enter a valid opening date in YYYY-MM-DD format."</string>
+    <string name="home_cards">Home cards</string>
+    <string name="show_expiry_card">Show expiry card</string>
+    <string name="home_cards_description">Only controls Home card visibility, without changing tool availability.</string>
+    <string name="enable_expiry_tool">Enable expiry tool</string>
+    <string name="tool_enable_description">Hides tool entries while keeping records and your Home card preference.</string>
+    <string name="expiry_tool_disabled">Expiry tool is disabled. Enable it in Settings. Existing records are kept.</string>
+    <plurals name="home_active_count"><item quantity="one">%d active asset</item><item quantity="other">%d active assets</item></plurals>
+    <string name="tool_settings">Tool settings</string>
+    <string name="tool_settings_summary">Choose tool availability and Home visibility</string>
+    <string name="tool_settings_description">Choose how each tool is used. Disabling keeps existing records.</string>
+    <string name="tool_mode_home">Show on Home</string>
+    <string name="tool_mode_home_description">Enable the tool and show its Home card.</string>
+    <string name="tool_mode_tools_only">Tools page only</string>
+    <string name="tool_mode_tools_only_description">Enable the tool without its Home card.</string>
+    <string name="tool_mode_disabled">Disabled</string>
+    <string name="tool_mode_disabled_description">Hide the tool entry and keep existing records.</string>
 </resources>

@@ -1,0 +1,24 @@
+# Config sync
+
+Synchronizes this machine's configuration with a server that implements the
+config-sync protocol, keeping a backup of every file it writes.
+
+The tool exposes `status`, `pull`, `push`, `plugins`, `pair`, `pair_issue` and `logout`, and the
+same engine runs as a `config-sync` command outside DSH. In the Web and Desktop
+clients the page is also a left-sidebar panel, so sync, pairing and the plugin
+manifest stay one click away.
+
+For DSH it syncs the profile's settings file `cordis.patch.yml` and the
+machine-neutral plugin list `plugins.json`; the profile's package files are
+install state and are left alone on both sides. The plugin page lists entries
+that `plugins.json` declares but this machine lacks and installs them only when
+you confirm.
+
+It never transfers credential stores, sessions, caches or `node_modules`, never
+takes a token as an argument, and refuses to upload a file that looks like it
+contains a literal secret unless you opt in.
+
+Built-in adapters cover DSH profiles, opencode, Obsidian vaults and iTerm2
+settings. A conflicting change on both sides stops the operation instead of
+picking a winner: the tool and plugin page report the affected paths, then offer
+keep both, use local, or use server for that one run.

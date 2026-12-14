@@ -11,6 +11,34 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.buttons["nav.assets"].waitForExistence(timeout: 15))
     }
+    func testToolPreferencesKeepHomeChoiceAcrossRelaunch() {
+        launch()
+        app.buttons["nav.overview"].tap()
+        XCTAssertFalse(app.buttons["home.cards"].exists)
+        app.buttons["nav.settings"].tap()
+        let tools = app.buttons["settings.tools"]
+        if !tools.isHittable { app.swipeUp() }
+        tools.tap()
+        app.buttons["tools.expiry.tools_only"].tap()
+        app.terminate(); app.launch()
+        app.buttons["nav.settings"].tap()
+        if !tools.isHittable { app.swipeUp() }
+        tools.tap()
+        XCTAssertTrue(app.buttons["tools.expiry.tools_only"].isSelected)
+        shot("v015-tool-settings-options")
+        app.buttons["tools.expiry.disabled"].tap()
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        app.buttons["nav.tools"].tap()
+        XCTAssertFalse(app.buttons["tools.expiry"].exists)
+        app.buttons["nav.settings"].tap()
+        if !tools.isHittable { app.swipeUp() }
+        tools.tap()
+        app.buttons["tools.expiry.home"].tap()
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        app.buttons["nav.overview"].tap()
+        XCTAssertFalse(app.buttons["home.cards"].exists)
+        shot("v015-home-without-controls")
+    }
     private func shot(_ name: String) {
         // Application bounds can lag a rotation/window resize; capture the real display.
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)

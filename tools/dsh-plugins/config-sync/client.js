@@ -1,0 +1,725 @@
+/* Client half: the Config sync row page in Plugins. */
+window.__ModuleLoader__.load({
+  id: '@suirenx/dsh-config-sync',
+  factory(require) {
+    const React = require('react')
+    const { useCallback, useEffect, useState } = React
+    const h = React.createElement
+    const NS = 'config-sync'
+    const CONFIG_NS = 'config-sync'
+    const PANEL_ID = 'config-sync'
+
+    const zh = {
+      summary: '配置同步',
+      title: '同步服务器',
+      serverUrl: '服务器地址',
+      serverUrlHint: '例如 https://sync.example.com，必须包含 http:// 或 https://',
+      space: '空间',
+      spaceHint: '例如 dsh/desktop、opencode/global；留空使用 dsh/<profile>',
+      schedule: '定时同步',
+      scheduleHint: '按间隔自动双向同步。默认关闭。',
+      scheduleOff: '关闭',
+      scheduleMinute: '每分钟',
+      scheduleHour: '每小时',
+      scheduleDay: '每天',
+      pullNow: '立即拉取',
+      pushNow: '立即推送',
+      syncing: '同步中…',
+      syncDone: '同步完成',
+      syncUploaded: '上传文件',
+      syncWrote: '本地写入',
+      syncDeleted: '本地删除',
+      syncNoChanges: '无需改动',
+      syncConflict: '检测到冲突，未写入任何文件。请先处理冲突或调整冲突策略。',
+      conflictTitle: '发现冲突，尚未写入',
+      conflictHint: '本机与服务器都修改了下面的文件。选择后会重新执行刚才的同步：以本机为准会把本机版本写入服务器，以服务器为准会把服务器版本写入本机，保留双方会保留服务器版本并把本机版本另存为冲突副本。',
+      conflictKeepBoth: '保留双方',
+      conflictPreferLocal: '以本机为准',
+      conflictPreferRemote: '以服务器为准',
+      conflictCancel: '取消',
+      conflictMore: '另有未列出：',
+      syncSecrets: '发现疑似明文密钥，已拒绝上传。',
+      notPairedError: '这台机器还没有配对。',
+      allowSecrets: '允许上传检测到的明文密钥',
+      allowSecretsHint: '默认关闭。关闭时会拒绝上传疑似明文密钥；打开后会把它们写入服务器，请确认服务器可信。',
+      forceUpload: '仍要上传',
+      forceUploadHint: '本次上传会把检测到的明文密钥发送到服务器。',
+      save: '保存',
+      saving: '保存中…',
+      saved: '已保存，设置立即生效',
+      unavailable: '当前组合没有提供可编辑的配置。',
+      readOnly: '此配置由更高优先级的层覆盖，无法在这里保存。',
+      stateLoading: '正在读取配对状态…',
+      configured: '服务器已配置',
+      notConfigured: '先保存服务器地址和空间',
+      paired: '已配对',
+      notPaired: '尚未配对',
+      device: '设备',
+      pairTitle: '配对这台机器',
+      pairHint: '在网页管理页的空间详情中生成一次性配对码，然后粘贴到这里。',
+      pairCode: '配对码',
+      pair: '配对',
+      pairing: '配对中…',
+      pairedNow: '配对成功',
+      logout: '退出配对',
+      logoutDone: '已退出配对',
+      codeExpired: '配对码已过期或已使用，请重新生成。',
+      rateLimited: '尝试过多，请稍后再试。',
+      wrongSpace: '这个配对码属于另一个空间。',
+      notConfiguredError: '还没有配置服务器地址。',
+      failed: '操作失败，请重试。',
+      configuredState: '配置已生效',
+      saveFailed: '保存失败，配置未改变。',
+      panelLabel: '配置同步',
+      panelHint: '同步服务器、配对与插件清单。',
+      pluginsTitle: '插件清单',
+      pluginsHint: 'plugins.json 随配置同步，只声明这台机器想要的插件；安装需要在这里确认，不会自动执行。',
+      pluginsNoManifest: '还没有 plugins.json。把它放进 profile 根目录并同步后，这里会列出本机缺少的插件。',
+      pluginsAllPresent: '清单状态已满足。',
+      pluginsMissing: '本机缺少插件',
+      pluginsInstallDisabled: '安装后保持停用',
+      pluginsInstall: '安装缺失插件',
+      pluginsInstalling: '安装中…',
+      pluginsConfirm: '将在这台机器上应用以下插件变更（会执行包的安装脚本）：',
+      pluginsInstalled: '安装完成',
+      pluginsFailed: '有插件安装失败',
+      pluginsRestart: '需要重启 DSH 才能生效。',
+      pluginsBuildBlocked: '包管理器要求批准这些构建脚本：',
+      pluginsApproveBuilds: '允许并重试',
+      pluginsDrift: '版本与本机声明不同：',
+      pluginsInstallerUnavailable: '当前组合没有提供插件管理能力，无法安装。',
+      pluginsIncompatible: '版本不兼容，已被兼容性门禁拒绝',
+      pluginsIncompatibleShort: '不兼容',
+      pluginsCurrent: '当前',
+      pluginsIncompatibleHint: '升级插件或 DSH 后重试；确需运行，可在插件页显式授权版本豁免（有崩溃/数据风险）。',
+      pluginsNothing: '没有需要安装、升级或启用/停用的插件。',
+      pluginsUpgradable: '可升级到清单版本',
+      pluginsUpgradeHint: '只升不降；兼容性由安装器检查。',
+      pluginsEnable: '将启用',
+      pluginsDisable: '将停用',
+      pluginsSelectionHint: '启用/停用会写回 profile 的 package.json。',
+      pluginsApply: '安装 / 升级 / 应用选择',
+      pluginsManifestInvalid: 'plugins.json 无效：',
+      pluginsCapture: '以本机为准写入清单',
+      pluginsCaptureConfirm: '用这台机器的插件选择与已安装版本覆盖清单里的 enabled、version 和 spec？这会改变共享的 plugins.json，另一台机器下次应用时会跟随。',
+      pluginsCaptured: '已按本机状态写入清单，记得同步',
+      pluginsCaptureHint: '读取本机 package.json 的 bundle 选择与 dependencies 写回 plugins.json：更新 enabled，并把适用条目的 version/spec 改成本机已安装的版本或 link 路径；被关闭的条目保留为 enabled:false。',
+    }
+    const en = {
+      summary: 'Config sync',
+      title: 'Sync server',
+      serverUrl: 'Server URL',
+      serverUrlHint: 'For example https://sync.example.com; include http:// or https://',
+      space: 'Space',
+      spaceHint: 'For example dsh/desktop or opencode/global; empty uses dsh/<profile>',
+      schedule: 'Scheduled sync',
+      scheduleHint: 'Run a bidirectional sync at this interval. Off by default.',
+      scheduleOff: 'Off',
+      scheduleMinute: 'Every minute',
+      scheduleHour: 'Every hour',
+      scheduleDay: 'Every day',
+      pullNow: 'Pull now',
+      pushNow: 'Push now',
+      syncing: 'Syncing…',
+      syncDone: 'Sync complete',
+      syncUploaded: 'uploaded',
+      syncWrote: 'written',
+      syncDeleted: 'deleted',
+      syncNoChanges: 'no changes',
+      syncConflict: 'A conflict was found; nothing was written. Resolve it or change the conflict policy first.',
+      conflictTitle: 'Conflict found; nothing written',
+      conflictHint: 'Both sides changed the files below. Choosing an option reruns the same sync: use local writes the local version to the server, use server writes the server version locally, and keep both keeps the server version and saves the local copy as a conflict copy.',
+      conflictKeepBoth: 'Keep both',
+      conflictPreferLocal: 'Use local',
+      conflictPreferRemote: 'Use server',
+      conflictCancel: 'Cancel',
+      conflictMore: 'Also not listed:',
+      syncSecrets: 'A possible plaintext secret was found; upload refused.',
+      notPairedError: 'This machine is not paired yet.',
+      allowSecrets: 'Allow detected plaintext secrets',
+      allowSecretsHint: 'Off by default. When off, pushing files with suspected plaintext secrets is refused; when on, those values are uploaded to your server, so only use it with a server you trust.',
+      forceUpload: 'Upload anyway',
+      forceUploadHint: 'This upload will send the detected plaintext secrets to the server.',
+      save: 'Save',
+      saving: 'Saving…',
+      saved: 'Saved; the change takes effect immediately',
+      unavailable: 'This composition does not expose editable configuration.',
+      readOnly: 'This configuration is overridden by a higher-priority layer and cannot be saved here.',
+      stateLoading: 'Reading pairing state…',
+      configured: 'Server configured',
+      notConfigured: 'Save a server URL and space first',
+      paired: 'Paired',
+      notPaired: 'Not paired',
+      device: 'Device',
+      pairTitle: 'Pair this machine',
+      pairHint: 'Generate a one-time pairing code in the space detail on the Web console, then paste it here.',
+      pairCode: 'Pairing code',
+      pair: 'Pair',
+      pairing: 'Pairing…',
+      pairedNow: 'Paired',
+      logout: 'Unpair',
+      logoutDone: 'Unpaired',
+      codeExpired: 'The pairing code expired or was already used; generate a new one.',
+      rateLimited: 'Too many attempts; wait and try again.',
+      wrongSpace: 'That pairing code belongs to another space.',
+      notConfiguredError: 'No server URL is configured yet.',
+      failed: 'The operation failed; try again.',
+      configuredState: 'Configuration active',
+      saveFailed: 'Save failed; the configuration did not change.',
+      panelLabel: 'Config sync',
+      panelHint: 'Sync server, pairing and the plugin manifest.',
+      pluginsTitle: 'Plugin manifest',
+      pluginsHint: 'plugins.json travels with the synced settings and only declares what this machine wants; installing needs your confirmation here and never runs automatically.',
+      pluginsNoManifest: 'No plugins.json yet. Add it to the profile root and sync it, then this panel lists what this machine is missing.',
+      pluginsAllPresent: 'The manifest state is satisfied.',
+      pluginsMissing: 'Missing on this machine',
+      pluginsInstallDisabled: 'Installed disabled',
+      pluginsInstall: 'Install missing plugins',
+      pluginsInstalling: 'Installing…',
+      pluginsConfirm: 'These plugin changes will be applied on this machine (package install scripts may run):',
+      pluginsInstalled: 'Install finished',
+      pluginsFailed: 'Some plugins failed to install',
+      pluginsRestart: 'Restart DSH to apply the change.',
+      pluginsBuildBlocked: 'The package manager needs approval for these build scripts:',
+      pluginsApproveBuilds: 'Allow and retry',
+      pluginsDrift: 'Declared version differs from this machine:',
+      pluginsInstallerUnavailable: 'This composition does not expose plugin management, so nothing can be installed.',
+      pluginsIncompatible: 'Incompatible with the running DSH; rejected by the compatibility gate',
+      pluginsIncompatibleShort: 'incompatible',
+      pluginsCurrent: 'running',
+      pluginsIncompatibleHint: 'Update the plugin or DSH and retry; running it anyway needs an explicit version exemption (crash and data-loss risk).',
+      pluginsNothing: 'No install, upgrade or selection change to apply.',
+      pluginsUpgradable: 'Upgradable to the manifest version',
+      pluginsUpgradeHint: 'Upgrades only, never downgrades; the installer checks compatibility.',
+      pluginsEnable: 'Will enable',
+      pluginsDisable: 'Will disable',
+      pluginsSelectionHint: 'Enabling or disabling writes the profile package.json selection.',
+      pluginsApply: 'Install / upgrade / apply selection',
+      pluginsManifestInvalid: 'plugins.json is invalid: ',
+      pluginsCapture: 'Use this machine',
+      pluginsCaptureConfirm: 'Overwrite the enabled flags in plugins.json with this machine\'s current bundle selection and installed versions? This changes the shared manifest, and the other machine will follow on its next apply.',
+      pluginsCaptured: 'Manifest updated from this machine; sync it now.',
+      pluginsCaptureHint: 'Reads this profile\'s bundle selection and dependencies; writes enabled, and replaces version/spec for entries that apply here with this machine\'s installed version or link path. Entries that are off stay in the manifest as enabled:false.',
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        credentials: 'same-origin',
+        headers: { accept: 'application/json', 'content-type': 'application/json', ...(options.headers ?? {}) },
+      })
+      let data = {}
+      try { data = await response.json() } catch { /* non-JSON failure */ }
+      if (!response.ok) {
+        const error = new Error(data.error ?? 'request failed')
+        error.code = data.code ?? ''
+        error.details = data.details ?? {}
+        throw error
+      }
+      return data
+    }
+
+    const styles = {
+      root: { display: 'grid', gap: '14px', maxWidth: '620px' },
+      section: { display: 'grid', gap: '8px' },
+      label: { color: 'var(--dsw-alias-label-primary)', fontSize: '12px', fontWeight: 600 },
+      hint: { color: 'var(--dsw-alias-label-secondary)', fontSize: '11px', lineHeight: 1.5, margin: 0 },
+      input: {
+        width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)', font: 'inherit', fontSize: '12px',
+      },
+      row: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' },
+      button: {
+        padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)', color: 'var(--dsw-alias-label-primary)',
+        font: 'inherit', fontSize: '12px', cursor: 'pointer',
+      },
+      primary: {
+        padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--dsw-alias-brand-primary)',
+        background: 'var(--dsw-alias-brand-primary)', color: '#fff', font: 'inherit', fontSize: '12px', cursor: 'pointer',
+      },
+      muted: { color: 'var(--dsw-alias-label-secondary)', fontSize: '11px' },
+      list: { margin: 0, paddingLeft: '18px', color: 'var(--dsw-alias-label-secondary)', fontSize: '11px', lineHeight: 1.6 },
+      ok: { color: 'var(--dsw-alias-state-success-primary)', fontSize: '12px' },
+      bad: { color: 'var(--dsw-alias-state-error-primary)', fontSize: '12px' },
+      panel: {
+        display: 'grid', gap: '8px', padding: '12px', borderRadius: '10px',
+        border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-layer-2)',
+      },
+    }
+
+    function ConfigSyncSettings(props) {
+      const { t, form, view } = props
+      const [snapshot, setSnapshot] = useState(() => form?.getSnapshot())
+      const value = snapshot?.value ?? {}
+      const [serverUrl, setServerUrl] = useState(String(value.serverUrl ?? ''))
+      const [space, setSpace] = useState(String(value.space ?? ''))
+      const [schedule, setSchedule] = useState(String(value.schedule ?? 'off'))
+      const [allowSecrets, setAllowSecrets] = useState(value.allowSecrets === true)
+      const [secretConsent, setSecretConsent] = useState(false)
+      const [code, setCode] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [pairing, setPairing] = useState(null)
+      const [message, setMessage] = useState('')
+      const [failure, setFailure] = useState('')
+      const [conflict, setConflict] = useState(null)
+      const [pluginPlan, setPluginPlan] = useState(null)
+      const [pluginBusy, setPluginBusy] = useState(false)
+      const [pluginNote, setPluginNote] = useState('')
+      const [pluginFailure, setPluginFailure] = useState('')
+      const [installReport, setInstallReport] = useState(null)
+      const [pendingBuilds, setPendingBuilds] = useState([])
+
+      useEffect(() => {
+        if (!form) return undefined
+        const sync = () => setSnapshot(form.getSnapshot())
+        sync()
+        return form.subscribe(sync)
+      }, [form])
+
+      useEffect(() => {
+        setServerUrl(String(value.serverUrl ?? ''))
+        setSpace(String(value.space ?? ''))
+        setSchedule(String(value.schedule ?? 'off'))
+        setAllowSecrets(value.allowSecrets === true)
+      }, [value.serverUrl, value.space, value.schedule, value.allowSecrets])
+
+      const loadPairing = useCallback(async () => {
+        try {
+          setPairing(await api('/plugins/config-sync/state'))
+        } catch (error) {
+          setFailure(error.code === 'unauthorized' ? t('failed') : t('failed'))
+        }
+      }, [t])
+
+      useEffect(() => {
+        if (view === 'page') void loadPairing()
+      }, [view, loadPairing])
+
+      const loadPlugins = useCallback(async () => {
+        try {
+          setPluginPlan(await api('/plugins/config-sync/plugins'))
+        } catch { /* the manifest panel stays hidden when the Host cannot answer */ }
+      }, [])
+
+      useEffect(() => {
+        if (view === 'page') void loadPlugins()
+      }, [view, loadPlugins])
+
+      if (view === 'summary') return t('summary')
+      if (!form) return h('p', { style: styles.hint }, t('unavailable'))
+      if (!snapshot) return h('p', { style: styles.hint }, t('stateLoading'))
+
+      const disabled = busy || snapshot?.status !== 'ready' || snapshot?.writable === false
+      const configured = pairing?.configured === true
+      const paired = pairing?.paired === true
+
+      const save = async () => {
+        setBusy(true); setMessage(''); setFailure('')
+        try {
+          const ok = await form.mutate([
+            { op: 'set', path: ['serverUrl'], value: serverUrl.trim() },
+            { op: 'set', path: ['space'], value: space.trim() },
+            { op: 'set', path: ['schedule'], value: schedule },
+            { op: 'set', path: ['allowSecrets'], value: allowSecrets },
+          ])
+          if (ok) {
+            setMessage(t('saved'))
+            await loadPairing()
+          } else {
+            setFailure(t('saveFailed'))
+          }
+        } catch {
+          setFailure(t('saveFailed'))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const pair = async () => {
+        if (code.trim() === '') return
+        setBusy(true); setMessage(''); setFailure('')
+        try {
+          await api('/plugins/config-sync/pair', { method: 'POST', body: JSON.stringify({ code: code.trim() }) })
+          setCode('')
+          setMessage(t('pairedNow'))
+          await loadPairing()
+        } catch (error) {
+          if (error.code === 'expired') setFailure(t('codeExpired'))
+          else if (error.code === 'rate-limited') setFailure(t('rateLimited'))
+          else if (error.code === 'wrong-space') setFailure(t('wrongSpace'))
+          else if (error.code === 'not-configured') setFailure(t('notConfiguredError'))
+          else setFailure(t('failed'))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const sync = async (direction, allowSecretsNow = false, conflictPolicy = '') => {
+        setBusy(true); setMessage(''); setFailure(''); setSecretConsent(false); setConflict(null)
+        try {
+          const body = { direction, allowSecrets: allowSecretsNow === true }
+          if (conflictPolicy !== '') body.conflict = conflictPolicy
+          const result = await api('/plugins/config-sync/sync', { method: 'POST', body: JSON.stringify(body) })
+          const wrote = result.wrote?.length ?? 0
+          const deleted = result.deleted?.length ?? 0
+          const uploaded = result.uploaded ?? 0
+          const parts = []
+          if (uploaded > 0) parts.push(t('syncUploaded') + ' ' + uploaded)
+          if (wrote > 0) parts.push(t('syncWrote') + ' ' + wrote)
+          if (deleted > 0) parts.push(t('syncDeleted') + ' ' + deleted)
+          setMessage(t('syncDone') + ' · ' + (parts.length > 0 ? parts.join(' · ') : t('syncNoChanges')))
+          void loadPlugins()
+        } catch (error) {
+          if (error.code === 'conflict') {
+            setFailure(t('syncConflict'))
+            setConflict({ direction, paths: Array.isArray(error.details?.paths) ? error.details.paths : [] })
+          }
+          else if (error.code === 'secrets') { setFailure(t('syncSecrets')); setSecretConsent(true) }
+          else if (error.code === 'not-paired') setFailure(t('notPairedError'))
+          else setFailure(t('failed'))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const logout = async () => {
+        setBusy(true); setMessage(''); setFailure('')
+        try {
+          await api('/plugins/config-sync/logout', { method: 'POST', body: '{}' })
+          setMessage(t('logoutDone'))
+          await loadPairing()
+        } catch {
+          setFailure(t('failed'))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const installPlugins = async (approvedBuilds) => {
+        const missing = pluginPlan?.plan?.missing ?? []
+        const upgradable = pluginPlan?.plan?.upgradable ?? []
+        const enable = pluginPlan?.plan?.enable ?? []
+        const disable = pluginPlan?.plan?.disable ?? []
+        const installable = [...missing, ...upgradable, ...enable, ...disable]
+        if (installable.length === 0) { setPluginFailure(t('pluginsNothing')); return }
+        const detail = [
+          ...missing.map((entry) => entry.name + '  ' + entry.spec + (entry.enabled === false ? '  (' + t('pluginsInstallDisabled') + ')' : '')),
+          ...upgradable.map((entry) => entry.name + '  ' + entry.spec + '  (' + entry.declared + ' → ' + entry.version + ')'),
+          ...enable.map((entry) => entry.name + '  (' + t('pluginsEnable') + ')'),
+          ...disable.map((entry) => entry.name + '  (' + t('pluginsDisable') + ')'),
+        ].join('\n')
+        if (!Array.isArray(approvedBuilds) && !window.confirm(t('pluginsConfirm') + '\n\n' + detail)) return
+        setPluginBusy(true); setPluginNote(''); setPluginFailure(''); setInstallReport(null); setPendingBuilds([])
+        try {
+          const body = { names: [...new Set(installable.map((entry) => entry.name))] }
+          if (Array.isArray(approvedBuilds) && approvedBuilds.length > 0) body.approvedBuilds = approvedBuilds
+          const result = await api('/plugins/config-sync/plugins/install', { method: 'POST', body: JSON.stringify(body) })
+          setInstallReport(result.results ?? [])
+          if (result.plugins) setPluginPlan(result.plugins)
+          const builds = []
+          let failed = false
+          let incompatible = false
+          let restart = false
+          for (const item of result.results ?? []) {
+            if (Array.isArray(item.pendingBuilds)) builds.push(...item.pendingBuilds)
+            if (item.application === 'failed') {
+              failed = true
+              if (item.code === 'incompatible-version') incompatible = true
+            }
+            if (item.application === 'restart-required') restart = true
+          }
+          setPendingBuilds([...new Set(builds)])
+          if (incompatible) setPluginFailure(t('pluginsIncompatible'))
+          else if (failed) setPluginFailure(t('pluginsFailed'))
+          else setPluginNote(t('pluginsInstalled') + (restart ? ' · ' + t('pluginsRestart') : ''))
+        } catch (error) {
+          if (error.code === 'installer-unavailable') setPluginFailure(t('pluginsInstallerUnavailable'))
+          else if (error.code === 'updater-unavailable') setPluginFailure(t('pluginsInstallerUnavailable'))
+          else if (error.code === 'selection-unavailable') setPluginFailure(t('pluginsInstallerUnavailable'))
+          else if (error.code === 'nothing-to-install') setPluginFailure(t('pluginsNothing'))
+          else setPluginFailure(t('failed'))
+        } finally {
+          setPluginBusy(false)
+        }
+      }
+
+      const missingPlugins = pluginPlan?.plan?.missing ?? []
+      const upgradablePlugins = pluginPlan?.plan?.upgradable ?? []
+      const enablePlugins = pluginPlan?.plan?.enable ?? []
+      const disablePlugins = pluginPlan?.plan?.disable ?? []
+      const driftOnly = (pluginPlan?.plan?.drifted ?? []).filter((entry) => !upgradablePlugins.some((item) => item.name === entry.name))
+      const incompatibleReport = (installReport ?? []).filter((item) => item.code === 'incompatible-version')
+
+      const reportLine = (item) => {
+        if (item.code === 'incompatible-version' && Array.isArray(item.incompatible) && item.incompatible.length > 0) {
+          const detail = item.incompatible[0]
+          const requirement = detail.requirements?.['engines.dsh']
+          return item.name + (detail.version ? '@' + detail.version : '') + ' · ' + t('pluginsIncompatibleShort')
+            + (requirement ? ' · engines.dsh ' + requirement : '')
+            + (detail.runtimeVersion ? ' · ' + t('pluginsCurrent') + ' ' + detail.runtimeVersion : '')
+        }
+        return item.name + (item.action ? ' · ' + item.action : '') + (item.from ? ' · ' + item.from + ' → ' + item.to : '') + ' · ' + item.application + (item.code ? ' · ' + item.code : '')
+      }
+
+      const capturePlugins = async () => {
+        if (!window.confirm(t('pluginsCaptureConfirm'))) return
+        setPluginBusy(true); setPluginNote(''); setPluginFailure(''); setInstallReport(null); setPendingBuilds([])
+        try {
+          const result = await api('/plugins/config-sync/plugins/capture', { method: 'POST', body: JSON.stringify({}) })
+          if (result.plugins) setPluginPlan(result.plugins)
+          setPluginNote(t('pluginsCaptured'))
+        } catch {
+          setPluginFailure(t('failed'))
+        } finally {
+          setPluginBusy(false)
+        }
+      }
+
+      return h('div', { style: styles.root },
+        h('div', { style: styles.section },
+          h('label', { style: styles.label, htmlFor: 'config-sync-server' }, t('serverUrl')),
+          h('input', {
+            id: 'config-sync-server', style: styles.input, type: 'url', value: serverUrl,
+            placeholder: 'https://sync.example.com', autoComplete: 'off', spellCheck: false,
+            disabled: busy || snapshot?.status !== 'ready' || snapshot?.writable === false,
+            onChange: (event) => { setServerUrl(event.target.value); setMessage('') },
+          }),
+          h('p', { style: styles.hint }, t('serverUrlHint')),
+        ),
+        h('div', { style: styles.section },
+          h('label', { style: styles.label, htmlFor: 'config-sync-space' }, t('space')),
+          h('input', {
+            id: 'config-sync-space', style: styles.input, type: 'text', value: space,
+            placeholder: 'dsh/desktop', autoComplete: 'off', spellCheck: false,
+            disabled: busy || snapshot?.status !== 'ready' || snapshot?.writable === false,
+            onChange: (event) => { setSpace(event.target.value); setMessage('') },
+          }),
+          h('p', { style: styles.hint }, t('spaceHint')),
+        ),
+        h('div', { style: styles.section },
+          h('label', { style: styles.label, htmlFor: 'config-sync-schedule' }, t('schedule')),
+          h('select', {
+            id: 'config-sync-schedule', style: styles.input, value: schedule,
+            disabled: busy || snapshot?.status !== 'ready' || snapshot?.writable === false,
+            onChange: (event) => { setSchedule(event.target.value); setMessage('') },
+          },
+            h('option', { value: 'off' }, t('scheduleOff')),
+            h('option', { value: 'minute' }, t('scheduleMinute')),
+            h('option', { value: 'hour' }, t('scheduleHour')),
+            h('option', { value: 'day' }, t('scheduleDay')),
+          ),
+          h('p', { style: styles.hint }, t('scheduleHint')),
+        ),
+        h('label', { style: { ...styles.section, gridTemplateColumns: 'auto 1fr', alignItems: 'start', gap: '8px' } },
+          h('input', {
+            type: 'checkbox', checked: allowSecrets,
+            disabled: busy || snapshot?.status !== 'ready' || snapshot?.writable === false,
+            onChange: (event) => { setAllowSecrets(event.target.checked); setMessage('') },
+          }),
+          h('span', null,
+            h('span', { style: styles.label }, t('allowSecrets')),
+            h('span', { style: styles.hint }, ' ' + t('allowSecretsHint')),
+          ),
+        ),
+        h('div', { style: styles.row },
+          h('button', { type: 'button', style: styles.primary, disabled, onClick: save },
+            busy ? t('saving') : t('save')),
+          snapshot?.status === 'ready' && snapshot?.writable === false
+            ? h('span', { style: styles.muted }, t('readOnly'))
+            : null,
+        ),
+        message !== '' ? h('p', { style: styles.ok, role: 'status' }, message) : null,
+        failure !== '' ? h('p', { style: styles.bad, role: 'alert' }, failure) : null,
+        conflict
+          ? h('div', { style: styles.panel },
+            h('strong', { style: styles.label }, t('conflictTitle')),
+            h('p', { style: styles.hint }, t('conflictHint')),
+            conflict.paths.length
+              ? h('ul', { style: styles.list }, conflict.paths.slice(0, 20).map((path) => h('li', { key: path }, path)))
+              : null,
+            conflict.paths.length > 20
+              ? h('p', { style: styles.hint }, t('conflictMore') + ' ' + (conflict.paths.length - 20))
+              : null,
+            h('div', { style: styles.row },
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, false, 'keep-both') }, t('conflictKeepBoth')),
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, false, 'prefer-local') }, t('conflictPreferLocal')),
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, false, 'prefer-remote') }, t('conflictPreferRemote')),
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => setConflict(null) }, t('conflictCancel')),
+            ),
+          )
+          : null,
+        secretConsent
+          ? h('div', { style: styles.row },
+            h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync('push', true) },
+              busy ? t('syncing') : t('forceUpload')),
+            h('span', { style: styles.hint }, t('forceUploadHint')),
+          )
+          : null,
+        h('div', { style: styles.row },
+          h('button', { type: 'button', style: styles.button, disabled: busy || !paired, onClick: () => sync('pull') },
+            busy ? t('syncing') : t('pullNow')),
+          h('button', { type: 'button', style: styles.button, disabled: busy || !paired, onClick: () => sync('push') },
+            busy ? t('syncing') : t('pushNow')),
+        ),
+        pluginPlan?.supported === true
+          ? h('div', { style: styles.panel },
+            h('strong', { style: styles.label }, t('pluginsTitle')),
+            h('p', { style: styles.hint }, t('pluginsHint')),
+            pluginPlan.manifest?.present === false
+              ? h('p', { style: styles.hint }, t('pluginsNoManifest'))
+              : null,
+            pluginPlan.error
+              ? h('p', { style: styles.bad }, t('pluginsManifestInvalid') + (pluginPlan.error.message ?? ''))
+              : null,
+            missingPlugins.length + upgradablePlugins.length + enablePlugins.length + disablePlugins.length > 0
+              ? h('div', { style: styles.section },
+                missingPlugins.length > 0
+                  ? h('div', null,
+                    h('p', { style: styles.label }, t('pluginsMissing') + ' (' + missingPlugins.length + ')'),
+                    h('ul', { style: styles.list }, missingPlugins.map((entry) => h('li', { key: entry.name }, entry.name + '  ' + entry.spec + (entry.enabled === false ? '  (' + t('pluginsInstallDisabled') + ')' : '')))))
+                  : null,
+                upgradablePlugins.length > 0
+                  ? h('div', null,
+                    h('p', { style: styles.label }, t('pluginsUpgradable') + ' (' + upgradablePlugins.length + ')'),
+                    h('p', { style: styles.hint }, t('pluginsUpgradeHint')),
+                    h('ul', { style: styles.list }, upgradablePlugins.map((entry) => h('li', { key: entry.name }, entry.name + ' · ' + entry.declared + ' → ' + entry.version))))
+                  : null,
+                enablePlugins.length + disablePlugins.length > 0
+                  ? h('div', null,
+                    h('p', { style: styles.hint }, t('pluginsSelectionHint')),
+                    enablePlugins.length > 0
+                      ? h('ul', { style: styles.list }, enablePlugins.map((entry) => h('li', { key: entry.name }, t('pluginsEnable') + ' · ' + entry.name)))
+                      : null,
+                    disablePlugins.length > 0
+                      ? h('ul', { style: styles.list }, disablePlugins.map((entry) => h('li', { key: entry.name }, t('pluginsDisable') + ' · ' + entry.name)))
+                      : null)
+                  : null,
+                pluginPlan.installer
+                  ? h('button', { type: 'button', style: styles.primary, disabled: busy || pluginBusy, onClick: () => installPlugins() },
+                    pluginBusy ? t('pluginsInstalling') : t('pluginsApply'))
+                  : h('p', { style: styles.hint }, t('pluginsInstallerUnavailable')),
+              )
+              : (pluginPlan.manifest?.present === true && (pluginPlan.plan?.wanted?.length ?? 0) > 0 && driftOnly.length === 0
+                ? h('p', { style: styles.ok }, t('pluginsAllPresent'))
+                : null),
+            driftOnly.length > 0
+              ? h('div', null,
+                h('p', { style: styles.hint }, t('pluginsDrift')),
+                h('ul', { style: styles.list }, driftOnly.map((entry) => h('li', { key: entry.name }, entry.name + ' · ' + entry.declared + ' → ' + entry.version))),
+              )
+              : null,
+            h('div', { style: styles.row },
+              h('button', { type: 'button', style: styles.button, disabled: busy || pluginBusy, onClick: capturePlugins },
+                t('pluginsCapture')),
+            ),
+            h('p', { style: styles.hint }, t('pluginsCaptureHint')),
+            pendingBuilds.length > 0
+              ? h('div', { style: styles.section },
+                h('p', { style: styles.bad }, t('pluginsBuildBlocked') + ' ' + pendingBuilds.join(', ')),
+                h('button', { type: 'button', style: styles.button, disabled: busy || pluginBusy, onClick: () => installPlugins(pendingBuilds) },
+                  t('pluginsApproveBuilds')),
+              )
+              : null,
+            installReport && installReport.length > 0
+              ? h('div', null,
+                h('ul', { style: styles.list }, installReport.map((item) => h('li', { key: item.name, style: item.application === 'failed' ? styles.bad : styles.ok },
+                  reportLine(item)))),
+                incompatibleReport.length > 0
+                  ? h('p', { style: styles.hint }, t('pluginsIncompatibleHint'))
+                  : null)
+              : null,
+            pluginNote !== '' ? h('p', { style: styles.ok }, pluginNote) : null,
+            pluginFailure !== '' ? h('p', { style: styles.bad }, pluginFailure) : null,
+          )
+          : null,
+        h('div', { style: styles.panel },
+          h('div', { style: styles.row },
+            h('strong', { style: styles.label }, t('pairTitle')),
+            h('span', { style: configured ? (paired ? styles.ok : styles.muted) : styles.muted },
+              !configured ? t('notConfigured') : paired ? t('paired') : t('notPaired')),
+          ),
+          paired
+            ? h('p', { style: styles.muted }, t('device') + ': ' + (pairing.deviceId || '—') + ' · ' + (pairing.space || ''))
+            : null,
+          h('p', { style: styles.hint }, t('pairHint')),
+          !paired
+            ? h('div', { style: styles.row },
+              h('input', {
+                style: styles.input, type: 'text', value: code, placeholder: t('pairCode'),
+                autoComplete: 'off', spellCheck: false, disabled: busy,
+                onChange: (event) => setCode(event.target.value),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault(); void pair()
+                  }
+                },
+              }),
+              h('button', { type: 'button', style: styles.primary, disabled: busy || code.trim() === '', onClick: pair },
+                busy ? t('pairing') : t('pair')),
+            )
+            : null,
+          paired
+            ? h('div', { style: styles.row },
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: logout }, t('logout')),
+            )
+            : null,
+        ),
+      )
+    }
+
+    function ConfigSyncPanelIcon({ size = 18 }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+      },
+        h('path', { d: 'M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' }),
+        h('path', { d: 'M3 3v5h5' }),
+        h('path', { d: 'M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16' }),
+        h('path', { d: 'M16 16h5v5' }),
+      )
+    }
+
+    function ConfigSyncPage({ t, form }) {
+      return h('div', {
+        style: {
+          boxSizing: 'border-box', height: '100%', overflowY: 'auto',
+          padding: '28px 24px 40px', color: 'var(--dsw-alias-label-primary)',
+        },
+      },
+        h('div', { style: { maxWidth: '720px', margin: '0 auto', display: 'grid', gap: '4px' } },
+          h('h1', { style: { margin: 0, fontSize: '20px', fontWeight: 650 } }, t('panelLabel')),
+          h('p', { style: { margin: '0 0 16px', color: 'var(--dsw-alias-label-secondary)', fontSize: '12px' } }, t('panelHint')),
+          h(ConfigSyncSettings, { t, form, view: 'page' }),
+        ),
+      )
+    }
+
+    return {
+      inject: ['slots', 'locale', 'configForms'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'config-sync: dictionaries')
+        const t = ctx.locale.bind(NS)
+        const form = ctx.configForms.get(CONFIG_NS)
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: PANEL_ID,
+          locale: NS,
+          inject: () => ({ t, form }),
+        }, ConfigSyncPage))
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: PANEL_ID,
+          order: 10,
+          locale: NS,
+          label: () => t('panelLabel'),
+        }, ConfigSyncPanelIcon))
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: '@suirenx/dsh-config-sync',
+        }, (props) => h(ConfigSyncSettings, { ...props, t, form })))
+      },
+    }
+  },
+})

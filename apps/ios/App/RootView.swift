@@ -12,6 +12,8 @@ enum RecordDestination: Hashable {
     case asset(String), expiry(String), expiryList
 }
 struct RootView: View {
+    @AppStorage("tools.expiry.mode") private var expiryMode = AppTool.expiry.savedMode.rawValue
+    private var expiryEnabled: Bool { expiryMode != ToolMode.disabled.rawValue }
     @EnvironmentObject private var model: AppModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -96,8 +98,8 @@ struct RootView: View {
                     Group {
                         switch destination {
                         case .asset(let id): AssetDetailView(id: id)
-                        case .expiry(let id): ExpiryDetailView(id: id)
-                        case .expiryList: ExpiryView()
+                        case .expiry(let id): if expiryEnabled { ExpiryDetailView(id: id) } else { EmptyState(title: L10n.text("tools.disabled")) }
+                        case .expiryList: if expiryEnabled { ExpiryView() } else { EmptyState(title: L10n.text("tools.disabled")) }
                         }
                     }.sxNavigationBackground().toolbar(.visible, for: .navigationBar)
                 }
@@ -131,35 +133,41 @@ struct RootView: View {
     }
 }
 struct OverviewView: View {
+    @AppStorage("tools.expiry.mode") private var expiryMode = AppTool.expiry.savedMode.rawValue
+    private var expiryEnabled: Bool { expiryMode != ToolMode.disabled.rawValue }
+    private var expiryCard: Bool { expiryMode == ToolMode.home.rawValue }
     @EnvironmentObject private var model: AppModel
     let select: (MainPage) -> Void
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeading(title: L10n.text("ui.record_what_you_own_nsee_its_value_every_day"), subtitle: L10n.text("ui.assets_and_daily_supplies_are_safely_stored_on_this_device"))
-                Button { select(.assets) } label: { SummaryCard(assets: model.assets.filter { $0.archivedAt == nil }) }.buttonStyle(.plain)
-                NavigationLink(value: RecordDestination.expiryList) {
+                Button { select(.assets) } label: { SummaryCard(assets: model.assets.filter { $0.archivedAt == nil && $0.status == .active }) }.buttonStyle(.plain)
+                if expiryEnabled && expiryCard { NavigationLink(value: RecordDestination.expiryList) {
                     VStack(alignment: .leading, spacing: 12) {
                         Label(L10n.text("ui.supplies_expiry"), systemImage: "calendar").font(.subheadline.weight(.semibold))
                         HStack(alignment: .firstTextBaseline) { Text(L10n.count("count.pending", model.pendingExpiry)).font(.title2.monospacedDigit()); Spacer(); Image(systemName: "arrow.right") }
                         Text(L10n.text("ui.in_use_supplies_due_soon_today_or_already_expired")).font(.caption).foregroundStyle(.secondary)
                     }.sxCard()
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain) }
                 HStack { Text(model.syncLabel).font(.caption).foregroundStyle(.secondary); Spacer(); Button(L10n.text("ui.sync_settings")) { select(.settings) }.font(.caption.weight(.semibold)) }.padding(.vertical, 8)
             }.sxPage()
         }.refreshable { await model.refresh() }
     }
 }
 struct ToolsView: View {
+    @AppStorage("tools.expiry.mode") private var expiryMode = AppTool.expiry.savedMode.rawValue
+    private var expiryEnabled: Bool { expiryMode != ToolMode.disabled.rawValue }
     @EnvironmentObject private var model: AppModel
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeading(title: L10n.text("ui.your_everyday_tools_together"), subtitle: L10n.text("ui.start_with_one_tool_and_build_your_personal_workflow"))
-                NavigationLink(value: RecordDestination.expiryList) {
+                if expiryEnabled { NavigationLink(value: RecordDestination.expiryList) {
                     HStack(spacing: 14) { Image(systemName: "shippingbox").padding(12).background(Palette.accent, in: RoundedRectangle(cornerRadius: 12)).foregroundStyle(.black)
                         VStack(alignment: .leading, spacing: 6) { Text(L10n.text("ui.supplies_expiry")).fontWeight(.semibold); Text(L10n.count("count.pending", model.pendingExpiry)).font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "chevron.right") }.sxCard()
-                }.buttonStyle(.plain).accessibilityIdentifier("tools.expiry")
+                }.buttonStyle(.plain).accessibilityIdentifier("tools.expiry") }
+                if !expiryEnabled { Text(L10n.text("tools.disabled")).font(.subheadline).foregroundStyle(.secondary).sxCard() }
                 Text(L10n.text("ui.more_tools_coming_soon")).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).sxCard()
             }.sxPage()
         }

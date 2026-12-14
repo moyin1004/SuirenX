@@ -4212,13 +4212,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "总览"
+            "value": "首页"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overview"
+            "value": "Home"
           }
         }
       }
@@ -7318,6 +7318,261 @@
           "stringUnit": {
             "state": "translated",
             "value": "The action could not be completed. Try again. If it continues, check your data or server settings."
+          }
+        }
+      }
+    },
+    "tools.home_cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首页卡片"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home cards"
+          }
+        }
+      }
+    },
+    "tools.show_expiry_card": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展示用品期限卡片"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show expiry card"
+          }
+        }
+      }
+    },
+    "tools.card_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅控制首页卡片展示，不影响工具启用。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only controls Home card visibility, without changing tool availability."
+          }
+        }
+      }
+    },
+    "tools.enable_expiry": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用用品期限"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable expiry tool"
+          }
+        }
+      }
+    },
+    "tools.enable_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用后隐藏使用入口，保留已有记录及首页展示偏好。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hides tool entries while keeping records and your Home card preference."
+          }
+        }
+      }
+    },
+    "tools.disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用品期限已停用，可在设置中重新启用。已有记录保留。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expiry tool is disabled. Enable it in Settings. Existing records are kept."
+          }
+        }
+      }
+    },
+    "tools.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工具设置"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool settings"
+          }
+        }
+      }
+    },
+    "tools.settings_summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择工具的使用与首页展示方式"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose tool availability and Home visibility"
+          }
+        }
+      }
+    },
+    "tools.settings_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按工具选择使用方式，停用不会删除已有记录。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose how each tool is used. Disabling keeps existing records."
+          }
+        }
+      }
+    },
+    "tools.mode.home": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首页展示"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show on Home"
+          }
+        }
+      }
+    },
+    "tools.mode.home.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用工具，并在首页展示卡片。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable the tool and show its Home card."
+          }
+        }
+      }
+    },
+    "tools.mode.tools_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅工具页"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tools page only"
+          }
+        }
+      }
+    },
+    "tools.mode.tools_only.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用工具，不在首页展示卡片。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable the tool without its Home card."
+          }
+        }
+      }
+    },
+    "tools.mode.disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disabled"
+          }
+        }
+      }
+    },
+    "tools.mode.disabled.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏工具入口，保留已有记录。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the tool entry and keep existing records."
           }
         }
       }

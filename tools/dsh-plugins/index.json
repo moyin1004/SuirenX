@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "title": {
+    "en": "SuirenX DSH plugins",
+    "zh": "SuirenX DSH 插件"
+  },
+  "description": {
+    "en": "Bundles maintained next to the SuirenX server and apps.",
+    "zh": "与 SuirenX 服务端和应用一起维护的 DSH 插件。"
+  },
+  "metadata": {
+    "categories": {},
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "@suirenx/dsh-config-sync",
+      "title": {
+        "en": "Config sync",
+        "zh": "配置同步"
+      },
+      "description": {
+        "en": "Keep DSH and other apps' configuration in step with a server you own.",
+        "zh": "把 DSH 与其他应用的配置同步到你自己控制的服务器。"
+      },
+      "author": "moyin1004",
+      "repository": {
+        "url": "https://github.com/moyin1004/SuirenX",
+        "directory": "tools/dsh-plugins/config-sync"
+      },
+      "metadata": {
+        "keywords": [],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.7.6",
+          "publishTimestamp": 1797256562,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/moyin1004/SuirenX.git",
+            "commit": "e2001e2729d2cf4a5dae3d580a9d46d075f94484",
+            "path": "tools/dsh-plugins/config-sync"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
+          }
+        }
+      ]
+    }
+  ]
+}

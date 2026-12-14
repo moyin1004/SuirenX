@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Config sync",
+    "description": "Keep DSH and other apps' configuration in step with a server you own.",
+    "detail": "docs/DETAIL.md"
+  }
+}

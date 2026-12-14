@@ -9,6 +9,7 @@ android {
 
 dependencies {
     testImplementation(libs.junit4)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     api(project(":apps:android:core:model"))
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)

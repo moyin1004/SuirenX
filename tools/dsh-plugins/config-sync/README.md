@@ -1,0 +1,303 @@
+# Config sync
+
+Keep the configuration of this machine in step with a server you own. The plugin
+registers one `config_sync` tool; the same engine ships as a `config-sync` CLI so
+opencode, Obsidian and iTerm2 can sync without DSH running.
+
+The server contract is [PROTOCOL.md](PROTOCOL.md) v2: content-addressed trees,
+three-way merges on the client, and pairing codes instead of accounts.
+
+## What it syncs
+
+| Adapter | Root | Files |
+|---|---|---|
+| `dsh` | `~/.dsh/profiles/<profile>` | `cordis.patch.yml`, `plugins.json` |
+| `opencode` | `~/.config/opencode` | `opencode.json`, `cli.json`, `agents/`, `commands/`, `skills/` |
+| `obsidian` | `<vault>` | `.obsidian/app.json`, `hotkeys.json`, plugin `data.json`, snippets |
+| `iterm2` | `~` | `Library/Preferences/com.googlecode.iterm2.plist` (normalized through `plutil`) |
+
+Every adapter also lists secrets that are never read: the DSH credential store and
+`.env`, opencode's `service.json`, Obsidian plugin state, and so on.
+
+## Install
+
+In DSH: **Plugins -> Add plugin**, and give it this directory. For another profile:
+
+```sh
+dsh plugin --profile web add link:/absolute/path/to/tools/dsh-plugins/config-sync
+```
+
+The bundle has no dependencies and no build step, so a Git install needs no
+`allowBuilds` approval.
+
+## Server and web management
+
+The production server ships inside the SuirenX API under
+[`services/api/internal/configsync`](../../../services/api/internal/configsync).
+It is enabled by setting `CONFIG_SYNC_ADMIN_TOKEN` (at least 16 bytes) and
+exposes the `/v2` protocol plus a superadmin page at `#configsync` in the
+existing Web UI. The server stores only token and pairing-code digests, treats a
+space as an opaque tenant, and keeps the protocol independent of DSH.
+
+## Configure
+
+In DSH, open **Plugins -> 配置同步 -> 配置**, enter the **服务器地址** and
+**空间**, and press **保存**. The two fields are volatile settings, so the
+change takes effect immediately without restarting the plugin. The same page
+shows whether this machine is paired and lets you paste a one-time pairing code
+or unpair.
+
+The row can also be pre-seeded in [cordis.patch.yml](cordis.patch.yml):
+
+```yaml
+- id: config-sync
+  config:
+    serverUrl: https://sync.example.com
+    space: dsh/desktop
+    conflict: abort
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `serverUrl` | `CONFIG_SYNC_URL` or empty | Base URL of the sync server. |
+| `space` | `dsh/<profile>` | The namespace this machine belongs to. |
+| `adapter` | `dsh` | One of the adapters above. |
+| `device` | hostname | Label recorded with each commit. |
+| `conflict` | `abort` | `abort`, `keep-both`, `prefer-local` or `prefer-remote`. |
+| `timeoutMs` | `15000` | Per-request deadline. |
+| `allowSecrets` | `false` | Upload files that look like they contain a literal secret. |
+
+### What the DSH adapter syncs
+
+`cordis.patch.yml`, the profile's settings and override layer, and
+`plugins.json`, the machine-neutral list of bundles this profile wants. It does
+not sync `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml`: those describe
+installed bundles and contain machine-specific `link:` paths and resolved
+versions. They are never written, deleted or uploaded; if an older space already
+holds them, they stay on the server unchanged and are ignored locally. The
+profile `package.json` is read only to compare it with `plugins.json`.
+
+Installation stays explicit: a pull never installs anything, and a synced
+manifest is still just data until you press the install button. Because
+`cordis.patch.yml` rows name bundles that must exist locally, machines with very
+different bundle sets can also use different spaces, such as
+`dsh/desktop-<host>`.
+
+### Install missing plugins and manage selection
+
+Put `plugins.json` in the profile root and sync it like any other setting:
+
+```json
+{
+  "version": 1,
+  "plugins": [
+    { "name": "dsh-context", "version": "0.94.1" },
+    { "name": "@deepseek-ai/dsh-client-ui-connectors", "enabled": true },
+    { "name": "@suirenx/dsh-config-sync", "spec": "link:/opt/suirenx/config-sync" }
+  ]
+}
+```
+
+`name` is required; `version` pins `name@version`; `spec` installs an explicit
+package spec such as a `link:` directory; `enabled` declares the bundle
+selection. Every entry applies to every machine, and a package name must be
+unique in the manifest: a second entry with the same name is rejected as a
+duplicate. The old `hosts` field is no longer supported and is dropped when the
+manifest is parsed.
+
+`enabled: true` selects the bundle after installation, or selects an
+installation-provided bundle that is not a profile dependency yet.
+`enabled: false` leaves the bundle unselected; a pinned entry is still installed
+and stays switched off, while a versionless installation-provided bundle is
+simply not selected. Installation and selection are independent: every entry
+with a `version` or `spec` is installed whether or not it is enabled, and
+`enabled` only decides whether its bundle layer is selected. Omit `enabled` to
+leave the selection exactly as it is on this machine. Selection changes go
+through `pluginManager.setBundleEnabled`, the same call as the switch on the
+Plugins page, so the profile `package.json` is updated by the Host.
+
+**Use this machine** rewrites every entry that applies here with the current
+selection and the dependency recorded in this profile's `package.json`: a plain
+version becomes `version`, and a `link:` or other install spec becomes `spec`.
+A package not declared locally keeps its existing pin. Selected bundles that are
+missing from the manifest are appended, the three core bundles are skipped, and
+a switched-off entry stays in the file as `enabled: false`. Because it rewrites
+the shared manifest, the other machine follows the change on its next apply.
+
+This also covers plugins installed from the Plugins market: once a market
+install declares `dsh.bundle`, it behaves like any other bundle, so `enabled`
+selects or removes its layer. A package that declares no bundle cannot be
+selected, a market install pinned to a `link:` or Git source needs `spec`
+rather than `version`, and an install from the manifest still resolves the
+package from the registry, not from the market UI.
+
+Older config-sync releases drop `enabled` when they parse `plugins.json`. Update
+every machine to that release before sharing an entry that uses it, or the other
+machine will treat the entry as a missing plugin.
+
+The plugin page compares the manifest with this profile's `package.json` and
+lists the entries that are missing, any entry whose pinned version is a plain
+upgrade over the declared one, and any explicit selection change.
+**Install / upgrade / apply selection** runs the Host plugin manager for exactly
+those entries, after a confirmation that names every change. Missing packages
+use `installBundle` (with `enabled: false` when the entry is switched off);
+third-party upgrades use `updateBundle`, which checks the registry version and
+the running DSH, then removes and reinstalls with rollback. Official bundles
+cannot use that path, because it accepts only third-party profile bundles; they
+are replaced the way the Plugins page does: `removeBundle`, then `installBundle`
+of the manifest's exact version, with the previous version restored when the
+installation fails. Selection changes use `setBundleEnabled`. A package whose
+install scripts need approval pauses and
+asks again; the result then says whether a restart is required. This is the same
+manager and the same profile a plugin-source install uses, so the plugin remains
+a normal profile dependency the plugin page can still update or remove. A
+version below the declared pin, or a non-exact declaration such as a range or
+`link:`, is reported as drift and is never changed automatically. `config_sync`
+action `plugins` exposes the same comparison without applying anything.
+
+An entry the compatibility gate rejects is reported with its `engines.dsh`
+requirement and the running DSH version; nothing is installed, and the panel
+suggests updating the plugin or granting an explicit version exemption.
+
+### Restore a fresh profile
+
+A new machine is restored in this order; the sync plugin cannot install itself.
+
+1. Install the same DSH release, so the bundles that ship with the installation
+   exist and the manifest's versionless entries resolve.
+2. Install `@suirenx/dsh-config-sync` on the new machine (a `link:` or Git
+   install) and pair it.
+3. Pull: `cordis.patch.yml` and `plugins.json` arrive.
+4. On the plugin page press **Install / upgrade / apply selection**. It installs
+   the pinned packages (switched-off ones included, and they stay unselected),
+   enables the declared bundles, and disables the ones the manifest turns off.
+5. Restart DSH so the patch rows and the new bundles load, then sign in to the
+   account providers again: the DeepSeek account and Notion OAuth both keep
+   their grant on the machine, not in the synced files.
+
+What a manifest cannot carry:
+
+- credentials and OAuth grants (.credentials.yaml is never read);
+- browser-local display preferences and workspaces;
+- `~/.dsh/skills` (the skill library is machine state);
+- read-only bundles marked `management-required` (for example
+  `@deepseek-ai/dsh-cua-mcp`) cannot be selected through a manifest.
+
+Selection travels through `enabled`, but a selected bundle can still fail to
+start for its own reasons, such as a missing credential or an incompatible
+runtime.
+
+## Pair this machine
+
+Pairing is a one-time exchange; the token is never configuration. The preferred
+path is the plugin's configuration page: on the SuirenX Web console open
+`#configsync`, view the space, generate a pairing code, then paste it into the
+plugin page and press **配对**.
+
+For headless machines, with the server's admin token available:
+
+```sh
+CONFIG_SYNC_URL=https://sync.example.com CONFIG_SYNC_ADMIN_TOKEN=secret config-sync init --space dsh/desktop
+```
+
+Or from the CLI on any other machine:
+
+```sh
+config-sync pair 7Q4K-2M9X --server https://sync.example.com
+```
+
+The code comes from an already-paired machine: `config-sync pair-issue`, or the
+`config_sync` tool with `action: "pair_issue"`. A code is single use and expires
+after five minutes.
+
+Tokens land in `~/.config/config-sync/credentials.json` (mode `0600`), and the Host
+also stores a `config-sync/<space>` credential record when the credentials service
+is loaded. A token is bound to the address that issued it: changing `serverUrl`
+requires pairing again, and the old token is never sent anywhere else.
+
+## Use
+
+The tool takes `action` and, for pairing only, a one-time `code`. There is no token
+parameter, because tool arguments are recorded in the session log.
+
+- `status` compares local and server without writing.
+- `plugins` compares `plugins.json` with this profile and reports what is missing, without installing.
+- `pull` merges and writes, after backing up every file it touches.
+- `push` merges and uploads, refusing a literal secret unless `allowSecrets` is set.
+- A conflict stops by default and reports the paths. Retry the same action with
+  `conflict: keep-both`, `prefer-local` or `prefer-remote` to resolve it once,
+  without changing the plugin configuration.
+- `pair` / `pair_issue` redeem and mint pairing codes.
+- `logout` revokes this device and forgets its token.
+
+The plugin's detail page also exposes **Pull now** and **Push now**, plus a
+schedule of off / every minute / every hour / every day. A scheduled run uses
+the same bidirectional push merge as **Push now**; it is skipped while another
+sync is running and logs failures without interrupting DSH. The schedule is a
+volatile setting, so changing it takes effect without a restart.
+
+If a push reports suspected plaintext secrets, the default is to refuse before
+anything is uploaded. Prefer replacing the value with a `${var:NAME}` placeholder
+or moving it out of the synced file. If the server is trusted and the file must
+carry the literal value, enable **Allow detected plaintext secrets** in the
+configuration (this also applies to scheduled runs), or use the one-time
+**Upload anyway** control after a refusal.
+
+### CLI
+
+```sh
+config-sync adapters
+config-sync status  --space dsh/desktop --root ~/.dsh/profiles/desktop
+config-sync pull    --space dsh/desktop
+config-sync push    --policy keep-both
+config-sync logout
+```
+
+Options: `--server`, `--space`, `--adapter`, `--profile`, `--root`, `--vault`,
+`--device`, `--policy`, `--allow-secrets`, `--json`. Environment: `CONFIG_SYNC_URL`,
+`CONFIG_SYNC_SPACE`, `CONFIG_SYNC_ADMIN_TOKEN`, `CONFIG_SYNC_HOME`.
+
+## Safety
+
+- A pull or push backs up every touched file under
+  `~/.config/config-sync/backups/<space>/<timestamp>/` before writing.
+- Writes are temporary file plus rename; a crash leaves the old file.
+- Downloads are verified against the tree's SHA-256 before anything is written.
+- A conflict stops the operation by default; nothing is overwritten. The plugin
+  page lists the conflicted paths and offers keep both, use local, or use server.
+- `${var:NAME}` placeholders are filled from the environment on write, so machine
+  values never leave the machine.
+
+## Limits
+
+- The configuration page is a DSH Web surface, reachable from the Plugins page
+  and from a dedicated left-sidebar panel; a headless or ACP profile still uses
+  the CLI or the `config_sync` tool.
+- The iTerm2 adapter needs macOS and `plutil`.
+- Pull never installs or changes a selection: the button only applies entries
+  that `plugins.json` declares and this profile is missing, upgrades an exact
+  version below the declared pin, or applies an explicit `enabled`. It never
+  downgrades; a version above the pin is left alone and reported as drift.
+  Installing runs package scripts, so a manifest from the server still needs
+  that click on every machine.
+- The plugin is installed and verified in a desktop profile: the tool is
+  registered, the plugin page renders its icon/detail document and row
+  configuration, and both the pairing route and the authorization flow methods
+  committed a grant against a real server.
+- `node_modules`, sessions, caches and credentials are never transferred.
+- The manifest proves an entry is installed, not that it is working. Selection
+  is managed only when `enabled` is present; without it, enabling stays in the
+  plugin page or `plugin_manager`, and every pinned entry is still installed.
+- An install waits for the package manager, so the page can look unresponsive for a
+  while; the result reports a required restart or build-script approval.
+- The sync plugin cannot bootstrap itself from `plugins.json`: install it on a new
+  machine first, then let the manifest fill in the rest.
+
+## Develop
+
+```sh
+cd tools/dsh-plugins/config-sync
+node --test test/
+```
+
+`test/mock-server.mjs` is a complete reference implementation of the protocol.

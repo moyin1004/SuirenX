@@ -29,7 +29,17 @@ func main() {
 	repo := repository.NewGormAssetRepository(db)
 	assetService := service.NewAssetService(repo)
 
-	transport.NewServer(address, assetService, transport.WithM5(db, jwtSecret)).Run()
+	options := []transport.ServerOption{transport.WithM5(db, jwtSecret)}
+	if configSyncToken := os.Getenv("CONFIG_SYNC_ADMIN_TOKEN"); configSyncToken != "" {
+		if len(configSyncToken) < 16 {
+			slog.Error("invalid server configuration", "setting", "CONFIG_SYNC_ADMIN_TOKEN", "reason", "must be at least 16 bytes")
+			os.Exit(1)
+		}
+		options = append(options, transport.WithConfigSync(db, configSyncToken))
+	} else {
+		slog.Warn("config-sync endpoints disabled", "setting", "CONFIG_SYNC_ADMIN_TOKEN")
+	}
+	transport.NewServer(address, assetService, options...).Run()
 }
 
 func envOrDefault(name, fallback string) string {

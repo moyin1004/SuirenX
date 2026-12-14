@@ -49,7 +49,7 @@ data class AssetOverview(
 
 internal fun List<Asset>.assetOverview() = AssetOverview(
     totalPriceCents = sumOf { it.priceCents },
-    totalDailyCostCents = filter { it.status == AssetStatus.Active && !it.isArchived }.sumOf { it.dailyCostCents },
+    totalDailyCostCents = sumOf { it.dailyCostCents },
     activeCount = count { it.status == AssetStatus.Active && !it.isArchived },
     retiredCount = count { it.status == AssetStatus.Retired && !it.isArchived },
     archivedCount = count { it.isArchived },
@@ -71,7 +71,7 @@ data class AssetsUiState(
 
     // The home overview remains global; the asset page summarizes its visible list.
     val overview: AssetOverview
-        get() = currentAssets.assetOverview()
+        get() = currentAssets.filter { it.status == AssetStatus.Active }.assetOverview()
 
     val filteredOverview: AssetOverview get() = visibleAssets.assetOverview()
 

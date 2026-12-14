@@ -2,6 +2,14 @@
 
 2026-10-23：`codex/fix-details` 处理未发布细节修正，产品版本保持 v0.1.4。音箱图标和同步设置精修已完成原稿与 Android/iOS 同步及双端构建；总览/资产页常驻刷新按钮已移除，失败重试回归通过，见 [页头记录](history/roadmap-execution.md#2026-10-23移除总览与资产页常驻刷新未发布)；同步页新增服务器只读展示、紧凑状态卡片、卡片内同步按钮与三项等高指标，中英文模拟器专项回归通过。见 [图标记录](history/roadmap-execution.md#2026-10-23音箱图标修正未发布)与 [同步页记录](history/roadmap-execution.md#2026-10-23同步设置精修未发布)；2026-10-26 已保留数据覆盖安装到实体 Android（0.1.4 / Build 14）并确认启动，iPhone/iPad 尚未更新。
 
+## v0.1.5：首页、分组统计与工具开关
+
+范围见 [版本规划](prd/roadmap.md#v015首页分组统计与工具开关已实现待补验)。2026-11-13 已创建并切换 `codex/v0.1.5`，保留此前需求草稿。唯一 OpenDesign 主稿已更新至 Version 96 并实际预览；Android/iOS 已实现首页仅服役中、当前分组日均成本、设置页按工具选择使用方式；Web 同步首页名称及统计。共享产品版本为 `0.1.5`；2026-12-13 已提交到 `codex/v0.1.5`（`a5f4993`）并以 `d852c31` 合并 `feat/dsh-plugins-config-sync`，未推送、发布或部署。验证见 [执行记录](history/roadmap-execution.md#2026-11-13v015首页分组统计与工具开关)。
+
+2026-11-13 补查：单独启动 iPhone 17 Pro / iPad Pro 13-inch（均为 iOS 26.5），等待系统就绪后关闭并行测试，双端各 1 项停用/重启/重新启用/首页偏好保持回归通过。原 Mach -308 启动失败未复现，根因未确认；没有重置设备或修改系统服务。
+- [ ] 新工具选项补验双语、窄屏及大字号的视觉布局；统一「工具设置」入口和三种使用方式已在 Android 5 项、iPhone/iPad 各 1 项回归通过，真实 iPhone/iPad 选项页截图已核对。首页不放控制项，590 项双语资源检查通过。
+- [ ] 按后续授权推送、发布及更新个人 iPhone/iPad。2026-11-28 已将 v0.1.5 / Build 15 开发包保留数据覆盖安装至个人 Android 手机，25 条资产、2 条用品及同步恢复记录安装前后逐项一致，冷启动通过；未发布或部署。
+
 ## v0.1.4：已发布，剩余补验
 
 2026-10-20：`codex/v0.1.4` 已实现三端中英文资源、语言选择、错误映射、复数与日期/CNY 格式化。Android 13+ 使用系统应用语言，旧系统使用本地偏好；iOS/iPadOS 使用系统 App 语言；Web 选择仅在当前浏览器保存。辅助字号视觉收口、Android 语言切换/草稿保留与资产/设置回归、iPhone/iPad 双语 UI 和 Web 390 px 表单保留已完成。2026-10-21 已完成实体 Android 保留数据升级、[v0.1.4 正式签名发布](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.4)和配套服务端部署；正式 Android 为 `0.1.4 / 1000701`，个人设备保留 Debug 渠道 `0.1.4 / 13`。实体 iPhone/iPad 本轮未更新。范围见 [版本规划](prd/roadmap.md)，证据见 [实施记录](history/roadmap-execution.md#2026-10-20v014-多语言支持)。
@@ -97,3 +105,27 @@ iOS 设置首页整栏点击已修复：7 栏空白与内边距均可导航，iP
 ## 后续候选
 
 - [ ] 根据真实反馈评估复制记录、CSV、标签与位置管理等需求；未承诺版本，见 [版本规划](prd/roadmap.md)。
+
+## 工具：DSH 配置同步插件
+
+协议 v2 已落到 SuirenX 服务端，而不是独立服务：
+
+- `services/api/internal/configsync` 实现 `/v2` 协议、`004_config_sync.sql` 持久化、设备 token / 一次性配对码 / 限流与 CAS 提交；服务端只把 space 当作不透明租户。
+- 现有 Web 增加 `#configsync` 超管页：空间列表、head 文件下载与删除、设备撤销/删除、配对码、版本历史与空间删除；中英文资源完整。
+- `tools/dsh-plugins/config-sync` 已装入 desktop profile；`config_sync` 工具注册、插件页图标/详情、详情页内嵌配置区（服务器地址/空间/配对码/定时同步/立即拉取推送）与 `pairing-code` / `paste-token` 授权 flow 均已实测。CLI 双机 `push` / `pull`、配对和撤销在服务端实测通过。
+- 2026-12-13 增加 `plugins.json` 插件清单（0.4.0）：清单随设置同步、按 `hosts` 限定机器；插件页对比本机 `package.json` 列出缺失项，点击确认后才调用 Host 插件管理器安装，构建脚本需再次确认，版本漂移只报告；`config_sync` 新增只读 `plugins` 动作。31 项插件测试与宿主路由桩验证通过。
+- 2026-12-14 插件升到 0.7.2：新增左侧栏面板，把本机选择写回 `plugins.json`，关闭 `enabled` 的条目安装后不激活，兼容性拒绝时报告 `engines.dsh` 需求；40 项插件测试通过，`tools/dsh-plugins/index.json` 重钉到 0.7.2（`44433d7`）且 `build-index.mjs --check` 通过。该 pin 仍在 `codex/v0.1.5` 上，合并进 main 时必须用 merge 提交（squash 会改写 SHA，索引随之下载失败）。
+- 2026-12-14 修复 0.7.3：同一包名只允许在互不重叠的 `hosts` 范围内重复；「使用这台机器」为本机追加仅属于其他 hosts 的选中插件条目时自动带 `hosts`，不再把共享 `plugins.json` 写成重复条目。44 项插件测试通过；本机 `plugins.json` 已修复并按 GQRLPHRYGR 限定新条目，索引 pin 待合并默认分支后重新生成。
+- 2026-12-14 修复 0.7.4：「以本机为准写入清单」同时按本机 `package.json` 的 dependencies 回写适用条目的 `version`/`spec`（本机未安装的包保留原 pin），本机已升级而清单仍是旧版本时不再留下漂移。45 项插件测试通过。
+- 2026-12-14 0.7.5：去掉 `hosts` 支持——清单不再按主机名筛选，未知的 `hosts` 字段会被丢弃，同名条目一律视为重复；本机 `plugins.json` 已合并为一条无 `hosts` 的 `@suirenx/dsh-config-sync` link 条目并推送。42 项插件测试通过。
+- 2026-12-14 修复 0.7.6：升级 official bundle（如 `@deepseek-ai/dsh-subagent-codex`）时改走与插件页相同的 `removeBundle` → `installBundle` 精确版本流程并在失败时恢复旧版本，不再走仅接受第三方包的 `updateBundle`；44 项插件测试通过，索引 pin 待更新。
+
+剩余：
+
+- [x] 已按 [部署说明](web-deployment.md) 配置 `CONFIG_SYNC_ADMIN_TOKEN` 并部署到正式主机；迁移 004、`/v2/whoami`、管理能力接口和 `https://suirenx.moyinfire.cn` 外部 HTTPS 验收通过。
+- [ ] 更新 OpenDesign 原稿：本轮新增配置同步管理页前没有 OpenDesign 连接，属于先实现后补设计，需要核对原型与实现一致。
+- [ ] 在真实 Obsidian vault 与 iTerm2 配置上复验对应 adapter；当前只验证了 DSH/opencode 的端到端路径。
+- [ ] 用超管浏览器会话在生产控制台实测一次 head 文件删除；本机没有超管密码，当前只在生产库副本上验证了接口行为。
+- [x] 插件清单升级到 0.5.0：版本升级走 `updateBundle`、bundle 启停走 `setBundleEnabled`；清单记录 13 个实验性 bundle 与连接器 bundle 的启停状态，README 补了「Restore a fresh profile」流程。
+- [ ] 用一台干净机器按「Restore a fresh profile」实际验收一次（当前只用空依赖模拟了计划，真实默认选择可能不同）。
+- [ ] 插件市场收录＝两条路径。自建索引（`tools/dsh-plugins/index.json`）需先推送并合并进默认分支，Discover 才能拉到 `git+https://github.com/moyin1004/SuirenX.git?path=tools%2Fdsh-plugins%2Findex.json`；社区目录 awesome-dsh-plugin 的快照条目都是 npm 源，而本仓库还缺 `dsh-plugin` topic、`@suirenx/dsh-config-sync` 也未发布，需先补 topic、`npm publish --access public`（或在 GitHub Release 附 tarball），再按 `data/plugins/<owner>__<repo>.yml` 单文件规则提 PR。

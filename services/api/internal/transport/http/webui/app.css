@@ -37,3 +37,9 @@ table.token-table td:nth-child(3){max-width:210px;overflow-wrap:anywhere;word-br
 @media(max-width:720px){.topbar{flex-wrap:wrap;gap:14px}.top-actions{width:100%;justify-content:flex-start}.language-picker .select{min-width:190px}.modal-header .language-picker{margin-left:0}.modal-header .language-picker>span{display:none}.modal-header>div{flex-basis:100%}.modal-header .icon-btn{margin-left:auto}}
 
 .profile>button{white-space:nowrap;flex:none}.profile-name small{white-space:normal;overflow-wrap:anywhere}.modal-header p{font-size:12px;line-height:1.6;color:var(--muted);margin:0}
+
+table.config-sync-table{min-width:0;table-layout:fixed}table.config-sync-table td{overflow-wrap:anywhere}
+table.config-sync-spaces-table th:nth-child(1){width:55%}table.config-sync-spaces-table th:nth-child(2){width:15%}table.config-sync-spaces-table th:nth-child(3){width:12%}table.config-sync-spaces-table th:nth-child(4){width:18%}
+table.config-sync-files-table th:nth-child(1){width:78%}table.config-sync-files-table th:nth-child(2){width:22%}
+table.config-sync-devices-table th:nth-child(1){width:58%}table.config-sync-devices-table th:nth-child(2){width:18%}table.config-sync-devices-table th:nth-child(3){width:24%}
+table.config-sync-revisions-table th:nth-child(1){width:42%}table.config-sync-revisions-table th:nth-child(2){width:58%}

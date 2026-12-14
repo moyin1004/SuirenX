@@ -84,6 +84,8 @@ fun BackendSettingsScreen(
     onEditServer: (String?) -> Unit = {},
     onTestConnection: (String) -> Unit = {},
     onResolveConflict: (String, Boolean, SyncConflictResolution) -> Unit = { _, _, _ -> },
+    toolPreferences: io.suirenx.core.ui.localization.ToolDisplayPreferences = io.suirenx.core.ui.localization.ToolDisplayPreferences(),
+    onToolModeChanged: (io.suirenx.core.ui.localization.AppTool, io.suirenx.core.ui.localization.ToolMode) -> Unit = { _, _ -> },
 ) {
     var page by rememberSaveable { mutableStateOf(entry.page) }
     var conflictId by rememberSaveable { mutableStateOf("") }
@@ -191,6 +193,8 @@ fun BackendSettingsScreen(
                         SettingsHomeLink(uiText(CopyR.string.copy_appearance), themeLabel(themeMode), SuirenIcons.Appearance) { page = "appearance" }
                         HorizontalDivider()
                         SettingsHomeLink(uiText(CopyR.string.language_title), languagePreferenceLabel(), SuirenIcons.Appearance) { page = "language" }
+                        HorizontalDivider()
+                        SettingsHomeLink(uiText(CopyR.string.tool_settings), uiText(CopyR.string.tool_settings_summary), SuirenIcons.Appearance) { page = "tools" }
                         HorizontalDivider()
                         SettingsHomeLink(uiText(CopyR.string.copy_expiry_preferences), uiQuantity(CopyR.plurals.copy_mark_items_as_expiring_count_days_ahead, state.soonDays), Icons.Outlined.DateRange) { page = "reminders" }
                     }
@@ -377,6 +381,17 @@ fun BackendSettingsScreen(
                     }
                     Caption(uiText(CopyR.string.copy_validate_the_file_and_preview_record_counts_first_after_confirmation))
                     state.backupError?.let { ErrorNote(it) }
+                }
+                "tools" -> {
+                    PageTitle(uiText(CopyR.string.tool_settings), uiText(CopyR.string.tool_settings_description))
+                    io.suirenx.core.ui.localization.AppTool.entries.forEach { tool ->
+                        Text(uiText(tool.title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        SettingsCard {
+                            io.suirenx.core.ui.localization.ToolMode.entries.forEach { mode ->
+                                Choice(uiText(mode.title), uiText(mode.description), toolPreferences.mode(tool) == mode) { onToolModeChanged(tool, mode) }
+                            }
+                        }
+                    }
                 }
                 "appearance" -> {
                     PageTitle(uiText(CopyR.string.copy_appearance), uiText(CopyR.string.copy_choose_how_the_app_looks))

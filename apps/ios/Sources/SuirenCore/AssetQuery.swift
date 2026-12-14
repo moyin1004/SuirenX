@@ -35,7 +35,7 @@ public struct AssetSummary {
     public var longestDays: Int
     public init(_ assets: [Asset], today: LocalDay = .today) {
         count = assets.count; totalCents = assets.reduce(Decimal(0)) { $0 + Decimal($1.priceCents) }
-        dailyCents = assets.filter { $0.archivedAt == nil && $0.status == .active }.reduce(Decimal(0)) { $0 + Decimal($1.dailyCostCents(on: today)) }
+        dailyCents = assets.reduce(Decimal(0)) { $0 + Decimal($1.dailyCostCents(on: today)) }
         active = assets.filter { $0.archivedAt == nil && $0.status == .active }.count
         retired = assets.filter { $0.archivedAt == nil && $0.status == .retired }.count
         longestDays = assets.map { $0.heldDays(on: today) }.max() ?? 0
