@@ -964,3 +964,14 @@ Android/iOS 首页资产集合统一为未归档且服役中；资产页在当�
 同日按维护者要求部署到 `txsvr`：从提交 `399101d` 用 `git archive` 归档源码（根 `go.mod`/`version.go`/`version.xcconfig` 与 `services/api`），主机 Go 1.26.8 + CGO 构建并通过全量测试。切换前在隔离端口 18088 用生产库副本验证：健康、页头 `0.1.5`、`/web/app.js` 哈希与归档一致、超管登录、对 `dsh/desktop` 副本删除 `package.json` 返回 200 且 entries/tombstones/head 正确、删除缺失文件 404。备份 `backups/pre-head-delete-file-20261213T125427Z/`：旧二进制 `baccb93f…`、环境文件、532480 字节 SQLite；新二进制 `6b2b44ef…`。同时用本次源码重建并替换了停留在旧迁移版本的 `suirenx-admin-rotate`（`0b203010…`），旧工具对 004 库会拒绝启动。
 
 首次切换脚本在 `supervisorctl stop` 之后因状态查询返回非零被 `set -e` 中断，服务停止约 90 秒；随后补齐数据库备份、安装新二进制并启动。外部 HTTPS 复验：`/healthz` 200、页头 `0.1.5`、`/web/app.js` 与源码哈希一致、`DELETE /api/v1/admin/config-sync/file` 无会话 401、`/v2/whoami` 401。本轮无新迁移，生产库未写入验收数据；回滚只需恢复备份目录中的二进制与 SQLite。
+
+### 2026-12-14：v0.1.5 正式发布
+
+维护者要求更新配置同步插件、squash 合并 `codex/v0.1.5` 到 main、发布 v0.1.5，并清理除 main 外的分支。
+
+- 配置同步插件 0.7.6（`e2001e2`）：official bundle 升级改为 `removeBundle` → `installBundle` 精确版本并在失败时恢复旧版本，不再走只接受第三方包的 `updateBundle`；`tools/dsh-plugins/index.json` 重钉到 0.7.6（`ad88c0e`），`build-index.mjs --check` 通过，44 项插件测试通过。
+- `codex/v0.1.5` 已 squash 合并到 main，提交 `bb13955d6dc10e0262cd666234357f96490b031a`；annotated tag `v0.1.5` 指向该提交，GitHub Release 已发布。
+- [Release APK 运行](https://github.com/moyin1004/SuirenX/actions/runs/49303967359) 成功，产物 `0.1.5 / Build 1000801`，commit `bb13955…`、dirty false、tag `v0.1.5`，签名证书 SHA-256 与 v0.1.4 一致。
+- Release 附件：app-release-signed.apk、app-release-signed.apk.sha256、app-release-signature.txt、suirenx-build.json、suirenx-release-tooling.json。重新下载后 SHA-256 为 `1fbc0dde13f08f67d15c34439c2b4be2fa23b37ad898ce75ed492c4cc1febb7e`，与附件一致。
+- 已删除远端与本地分支 `codex/v0.1.3`、`codex/v0.1.4`、`codex/v0.1.5`、`feat/dsh-plugins-config-sync`、`feat/v0.1.2`，仅保留 main。
+
