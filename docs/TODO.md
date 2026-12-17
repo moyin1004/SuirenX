@@ -84,6 +84,7 @@ iOS 设置首页整栏点击已修复：7 栏空白与内边距均可导航，iP
 
 限流已统一为 `internal/ratelimit` 的键控令牌桶（`golang.org/x/time/rate`，键 map 自管）：认证的账号/对端预算与配置内容读取的 token/对端预算共用同一实现，原来的固定窗口与 `ConfigService` 内的滑动窗口实现均已删除。所有额度在比对或查库之前扣减，失败尝试与成功请求等价计费；配置读取因此必须保留"对端地址"维度，否则调用方只要更换猜测的 token 值就能拿到新额度。新增直接依赖 `golang.org/x/time v0.15.0`（`v0.16.0` 要求 Go 1.26，不可用），`go.mod` 的 `go` 指令因此由 `1.25` 规范为 `1.25.0`。
 
+- [x] 新增服务端加密备份工具 `services/api/cmd/suirenx-backup`：用 `VACUUM INTO` 生成包含已提交 WAL 数据的一致性 SQLite 快照，把快照、`--env-file`、`--include` 部署文件打包为 WinZip AES-256（AE-2）zip，内附 SHA-256 manifest 与迁移列表；`verify`/`extract` 先完整校验，输出文件权限 `0600`，拒绝覆盖既有文件/目录；创建时自动回读校验。已用单测覆盖 WAL 快照、错误口令、密文篡改和往返解包，并用系统 libarchive 交叉验证归档可读。用法见 [部署说明](web-deployment.md#加密备份工具suirenx-backup)。2026-12-17 已用生产主机原生 CGO 构建并安装 `suirenx-backup`（未重启服务；合成数据 smoke 通过，尚未创建真实生产备份）。
 - [ ] 同步 OpenDesign 原型 `suirenx-asset-redesign.html`：补上账号停用"不撤销已签发 JWT、需轮换 `SUIRENX_JWT_SECRET`"的说明、登录限流提示与配置正文上限 `10485760`。Web 客户端已先实现这些文案，属"先实现后补原型"的偏差，需核对两者一致。
 - [ ] 本次扫描发现但未处理的安全加固：默认新建数据库的目录/文件权限仍需收紧（当前生产目录/文件已确认为 0700/0600）；同步输入仍缺少字段长度上限与主键格式校验。
 

@@ -62,7 +62,7 @@ go run ./cmd/server
 
 默认监听 `http://localhost:8888`。`SUIRENX_JWT_SECRET` 是账号 API 的 HS256 签名密钥，至少 32 字节；首次启动会自动创建 `services/api/data/suirenx.db`，不会创建无主的匿名演示资产；该目录不会提交到 Git。生产环境应通过部署平台的 secret store 注入密钥，并为每个环境使用独立密钥。
 
-设置 `CONFIG_SYNC_ADMIN_TOKEN` 后，同一进程还会提供通用配置同步协议 `/v2` 和超管 Web 管理页 `#configsync`；未设置时这些路由不注册。管理页可创建空间、查看或删除 head 文件、撤销设备、生成一次性配对码；客户端接入方式见 [配置同步插件](tools/dsh-plugins/config-sync/README.md)。
+设置 `CONFIG_SYNC_ADMIN_TOKEN` 后，同一进程还会提供通用配置同步协议 `/v2` 和超管 Web 管理页 `#configsync`；未设置时这些路由不注册。管理页可创建空间、查看或删除 head 文件、撤销设备、生成一次性配对码；客户端接入方式见 [配置同步插件](tools/dsh-plugins/config-sync/README.md)。服务端加密备份见 [加密备份工具](docs/web-deployment.md#加密备份工具suirenx-backup)。
 
 验证健康接口：
 

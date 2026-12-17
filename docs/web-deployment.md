@@ -13,12 +13,13 @@
 
 Android/iOS/Web 共用仓库根目录 `version.xcconfig` 的 `MARKETING_VERSION`。Go 编译将该文件嵌入二进制，Web 页头读取服务端渲染的版本元数据；升级时只改这一处并重新构建部署，不需要手动改 JavaScript。源码必须保留根目录的 `go.mod`、`version.go` 和 `version.xcconfig`，以供 API 模块的本地依赖使用，运行时不需要这些文件。
 
-在完整源码仓库的 `services/api` 目录中构建服务和密码轮换工具：
+在完整源码仓库的 `services/api` 目录中构建服务、密码轮换工具和加密备份工具：
 
 ```sh
 mkdir -p ./bin
 go build -o ./bin/suirenx-api ./cmd/server
 go build -o ./bin/suirenx-admin-rotate ./cmd/rotate-superadmin-password
+go build -o ./bin/suirenx-backup ./cmd/suirenx-backup
 ```
 
 将二进制部署到主机的应用目录，并为运行数据单独准备目录。下面路径仅为可替换示例：
@@ -176,6 +177,45 @@ sha256sum /path/to/repository/services/api/internal/transport/http/webui/app.js
 限流器只保留调用方键的固定 32 字节 SHA-256 摘要，最多 4096 个桶，键内容合计最多 128 KiB（桶状态和 map 本身另计）。超长无效账号名仍会消耗预算，但原始字符串不会留在限流缓存中。
 
 配置文件正文上限为 10 MiB（10485760 字节），按 JSON 解码后的 UTF-8 字节数校验，由超管通过 `/api/v1/admin/settings/config-max-bytes` 在 1 至 10485760 之间调整；旧版本写入的更大值会被服务端按 10 MiB 收敛。JSON 字符串单字节最坏可编码为 6 字节（例如 NUL 编码为 `\u0000`），所以 HTTP 请求体上限由 `6 × domain.MaxConfigContentBytes + 2 MiB` 推导，当前为 **62 MiB（65011712 字节）**，额外 2 MiB 留给 JSON 信封。解码后超出配置正文上限仍返回 `413 config_too_large`；编码后超过 HTTP 上限则由传输层直接拒绝。**HTTP 上限对全部端点生效，包括认证前缓冲请求**；反向代理的请求体限制也必须至少允许该大小，否则合法配置会先被代理拒绝。调整配置正文常量时，须一并复核派生的传输上限、代理限制及相关边界测试。
+
+## 加密备份工具（suirenx-backup）
+
+`suirenx-backup` 把一次服务器备份写成一个 WinZip AES-256（AE-2）加密 zip，需要口令才能解密。归档内容：
+
+- `database/suirenx.db`：SQLite 一致性快照。工具用 `VACUUM INTO` 从运行中的源库生成，包含 WAL 里已提交的数据；随后在快照上执行 `PRAGMA integrity_check` 并读取 `schema_migrations`。
+- `config/suirenx.env`：由 `--env-file` 指定的部署环境文件（`SUIRENX_JWT_SECRET`、`CONFIG_SYNC_ADMIN_TOKEN` 等秘密必须一并备份）。
+- `files/...`：每个 `--include` 的普通文件；目录会递归收集，符号链接按目标文件内容读取，归档名仍按调用方给出的逻辑路径生成。
+- `manifest.json`：格式版本、创建时间、产品版本、数据库迁移列表，以及每个文件的字节数与 SHA-256。
+
+在 `services/api` 中按上文构建 `./bin/suirenx-backup` 后，例如（请替换为实际部署路径）：
+
+```sh
+export SUIRENX_BACKUP_PASSWORD='<至少10字节的高熵口令>'
+./bin/suirenx-backup create \
+  --db /var/lib/suirenx/data/suirenx.db \
+  --env-file /etc/suirenx/suirenx.env \
+  --include /opt/suirenx/bin/suirenx-api \
+  --include /etc/supervisor/conf.d/suirenx.conf \
+  --include /etc/nginx/conf.d/suirenx.conf \
+  --out /var/backups/suirenx/suirenx-$(date +%Y%m%d-%H%M%S).zip
+```
+
+- 口令按 `--password-file`（单行文件，建议权限 `0600`）、`SUIRENX_BACKUP_PASSWORD`、交互终端提示（创建时输入两次）或管道 stdin 第一行的顺序读取。没有 `--password` 参数，口令不会写入归档、manifest 或日志；忘记口令无法恢复。
+- 口令至少 10 字节；请使用密码管理器生成的高熵随机口令（WinZip AES 的 PBKDF2 迭代次数由格式固定，弱口令可被离线猜测）。归档文件按 `0600` 创建，临时快照位于输出目录下 `0700` 的临时目录并在结束时删除；输出文件已存在时拒绝覆盖。
+- 数据库只能通过 `--db` 传入：`--include` 若直接或经目录包含正在使用的数据库文件会被拒绝，必须让它走 SQLite 快照。不要在 `--include` 目录里放旧的备份 zip。
+- 创建时会在发布输出前用口令完整解密并核对 manifest 的每个文件大小和 SHA-256；失败则不留下最终输出。
+- 如果 TLS 证书/私钥在本机并由 Nginx 直接读取，也把对应文件或目录加入 `--include`；它们与数据库一样是敏感资料。日志不需要默认备份。
+
+校验与解包：
+
+```sh
+./bin/suirenx-backup verify --zip /var/backups/suirenx/suirenx-YYYYMMDD-HHMMSS.zip
+./bin/suirenx-backup extract \
+  --zip /var/backups/suirenx/suirenx-YYYYMMDD-HHMMSS.zip \
+  --out /var/backups/suirenx/restore-YYYYMMDD-HHMMSS
+```
+
+`verify` 解密每个条目并核对 manifest；`extract` 先完成同样的校验，再把 `database/`、`config/`、`files/` 和 `manifest.json` 写到尚不存在的输出目录（文件 `0600`、目录 `0700`）。恢复数据库时把解包出的 `database/suirenx.db` 复制到**新路径**，让 `SUIRENX_DATABASE_PATH` 指向该副本并用对应版本启动，不要直接覆盖在线库，也不要混用旧库的 WAL/SHM。这是 WinZip AES-256 zip，7-Zip 等支持 AES 的工具也能打开；只支持传统 ZipCrypto 的 `unzip` 无法解密。
 
 ## 升级、备份与恢复
 

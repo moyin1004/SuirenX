@@ -5,8 +5,11 @@ go 1.25.0
 require (
 	github.com/cloudwego/hertz v0.10.6
 	github.com/golang-jwt/jwt/v5 v5.2.2
+	github.com/mattn/go-sqlite3 v1.14.22
 	github.com/moyin1004/suirenx v0.0.0
+	github.com/yeka/zip v0.0.0-20231116150916-03d6312748a9
 	golang.org/x/crypto v0.40.0
+	golang.org/x/term v0.33.0
 	golang.org/x/time v0.15.0
 	google.golang.org/protobuf v1.34.1
 	gorm.io/driver/sqlite v1.6.0
@@ -26,7 +29,6 @@ require (
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/klauspost/cpuid/v2 v2.2.9 // indirect
-	github.com/mattn/go-sqlite3 v1.14.22 // indirect
 	github.com/tidwall/gjson v1.14.4 // indirect
 	github.com/tidwall/match v1.1.1 // indirect
 	github.com/tidwall/pretty v1.2.0 // indirect
