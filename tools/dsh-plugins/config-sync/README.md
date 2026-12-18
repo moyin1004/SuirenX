@@ -21,14 +21,27 @@ Every adapter also lists secrets that are never read: the DSH credential store a
 
 ## Install
 
-In DSH: **Plugins -> Add plugin**, and give it this directory. For another profile:
+Normal installation does not depend on where a SuirenX checkout lives. Install the
+bundle from its Git source into the DSH profile, which keeps the package in
+the profile's own `node_modules` (`~/.dsh/profiles/<profile>/node_modules`);
+nothing links back to a workspace directory.
+
+From the plugin market, add the SuirenX index in Discover — as the Git source
+`git+https://github.com/moyin1004/SuirenX.git?path=tools%2Fdsh-plugins%2Findex.json`
+or its raw JSON file — then install Config sync. Without the market, install the
+same commit-pinned Git spec recorded by `tools/dsh-plugins/index.json`:
 
 ```sh
-dsh plugin --profile web add link:/absolute/path/to/tools/dsh-plugins/config-sync
+dsh plugin --profile desktop add \
+  'git+https://github.com/moyin1004/SuirenX.git#<commit>&path:/tools/dsh-plugins/config-sync'
 ```
 
-The bundle has no dependencies and no build step, so a Git install needs no
-`allowBuilds` approval.
+Use a full commit on the default branch, not a branch name. The bundle has no
+dependencies and no build step, so a Git install needs no `allowBuilds` approval.
+
+`link:/absolute/path/to/tools/dsh-plugins/config-sync` is only for developing the
+plugin from a local checkout: it points at that machine's working tree, breaks
+when the checkout moves, and must never be written to `plugins.json` or synced.
 
 ## Server and web management
 
@@ -77,6 +90,10 @@ versions. They are never written, deleted or uploaded; if an older space already
 holds them, they stay on the server unchanged and are ignored locally. The
 profile `package.json` is read only to compare it with `plugins.json`.
 
+Local `link:` dependencies are machine-local too. Capture leaves them out of
+`plugins.json`, and push and pull refuse a manifest that contains one, because
+an absolute path from one machine is meaningless (or dangerous) on another.
+
 Installation stays explicit: a pull never installs anything, and a synced
 manifest is still just data until you press the install button. Because
 `cordis.patch.yml` rows name bundles that must exist locally, machines with very
@@ -92,18 +109,19 @@ Put `plugins.json` in the profile root and sync it like any other setting:
   "version": 1,
   "plugins": [
     { "name": "dsh-context", "version": "0.94.1" },
-    { "name": "@deepseek-ai/dsh-client-ui-connectors", "enabled": true },
-    { "name": "@suirenx/dsh-config-sync", "spec": "link:/opt/suirenx/config-sync" }
+    { "name": "@deepseek-ai/dsh-client-ui-connectors", "enabled": true }
   ]
 }
 ```
 
 `name` is required; `version` pins `name@version`; `spec` installs an explicit
-package spec such as a `link:` directory; `enabled` declares the bundle
+package spec such as a Git URL; `enabled` declares the bundle
 selection. Every entry applies to every machine, and a package name must be
 unique in the manifest: a second entry with the same name is rejected as a
 duplicate. The old `hosts` field is no longer supported and is dropped when the
 manifest is parsed.
+A `link:` spec is local-only: it may stay in this profile's `package.json`,
+but it is not manifest data and is refused by both push and pull.
 
 `enabled: true` selects the bundle after installation, or selects an
 installation-provided bundle that is not a profile dependency yet.
@@ -118,18 +136,21 @@ Plugins page, so the profile `package.json` is updated by the Host.
 
 **Use this machine** rewrites every entry that applies here with the current
 selection and the dependency recorded in this profile's `package.json`: a plain
-version becomes `version`, and a `link:` or other install spec becomes `spec`.
+version becomes `version`, and a non-plain install spec becomes `spec`; a local
+`link:` dependency is left out of the manifest instead.
 A package not declared locally keeps its existing pin. Selected bundles that are
-missing from the manifest are appended, the three core bundles are skipped, and
+missing from the manifest are appended (except local links), the three core bundles are skipped, and
 a switched-off entry stays in the file as `enabled: false`. Because it rewrites
 the shared manifest, the other machine follows the change on its next apply.
 
 This also covers plugins installed from the Plugins market: once a market
 install declares `dsh.bundle`, it behaves like any other bundle, so `enabled`
 selects or removes its layer. A package that declares no bundle cannot be
-selected, a market install pinned to a `link:` or Git source needs `spec`
+selected, a market install pinned to a Git source needs `spec`
 rather than `version`, and an install from the manifest still resolves the
 package from the registry, not from the market UI.
+A local link dependency stays only in this profile's `package.json` and is
+never written to `plugins.json`.
 
 Older config-sync releases drop `enabled` when they parse `plugins.json`. Update
 every machine to that release before sharing an entry that uses it, or the other
@@ -151,8 +172,8 @@ install scripts need approval pauses and
 asks again; the result then says whether a restart is required. This is the same
 manager and the same profile a plugin-source install uses, so the plugin remains
 a normal profile dependency the plugin page can still update or remove. A
-version below the declared pin, or a non-exact declaration such as a range or
-`link:`, is reported as drift and is never changed automatically. `config_sync`
+version below the declared pin, or a non-exact declaration such as a range, is
+reported as drift and is never changed automatically. `config_sync`
 action `plugins` exposes the same comparison without applying anything.
 
 An entry the compatibility gate rejects is reported with its `engines.dsh`
@@ -165,8 +186,8 @@ A new machine is restored in this order; the sync plugin cannot install itself.
 
 1. Install the same DSH release, so the bundles that ship with the installation
    exist and the manifest's versionless entries resolve.
-2. Install `@suirenx/dsh-config-sync` on the new machine (a `link:` or Git
-   install) and pair it.
+2. Install `@suirenx/dsh-config-sync` on the new machine with the Git install
+   above and pair it.
 3. Pull: `cordis.patch.yml` and `plugins.json` arrive.
 4. On the plugin page press **Install / upgrade / apply selection**. It installs
    the pinned packages (switched-off ones included, and they stay unselected),
@@ -180,6 +201,8 @@ What a manifest cannot carry:
 - credentials and OAuth grants (.credentials.yaml is never read);
 - browser-local display preferences and workspaces;
 - `~/.dsh/skills` (the skill library is machine state);
+- local directory links (`link:` install specs); keep those in the profile's
+  `package.json` and install the plugin locally instead;
 - read-only bundles marked `management-required` (for example
   `@deepseek-ai/dsh-cua-mcp`) cannot be selected through a manifest.
 

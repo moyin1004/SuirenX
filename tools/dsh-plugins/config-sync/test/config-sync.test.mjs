@@ -230,6 +230,45 @@ test("variables round-trip through a placeholder", async (t) => {
   assert.equal(await read(roomB, "a.json"), "{\"key\": \"" + value + "\"}")
 })
 
+test("a plugins.json link spec is refused in both sync directions", async (t) => {
+  const { server, token, roomA, roomB } = await scenario(t)
+  const manifest = JSON.stringify({
+    version: 1,
+    plugins: [{ name: "@suirenx/dsh-config-sync", spec: "link:/Users/me/Desktop/config-sync" }],
+  })
+  await put(roomA, "plugins.json", manifest)
+  const dsh = engineFor({ server, token, room: roomA, state: await tempDir(), extra: { id: "dsh" } })
+  await assert.rejects(() => dsh.push(), (error) => {
+    assert.equal(error.code, "local-link")
+    assert.equal(error.details.source, "local")
+    assert.deepEqual(error.details.entries, [{
+      name: "@suirenx/dsh-config-sync",
+      spec: "link:/Users/me/Desktop/config-sync",
+    }])
+    return true
+  })
+
+  // Legacy clients could still upload such a manifest. A DSH pull must not apply it.
+  const legacyState = await tempDir()
+  const legacy = engineFor({ server, token, room: roomA, state: legacyState, extra: { id: "test" } })
+  await legacy.push()
+  const puller = engineFor({ server, token, room: roomB, state: await tempDir(), extra: { id: "dsh" } })
+  await assert.rejects(() => puller.pull(), (error) => {
+    assert.equal(error.code, "local-link")
+    assert.equal(error.details.source, "merged")
+    return true
+  })
+  assert.equal(await gone(roomB, "plugins.json"), true)
+
+  // “Use this machine” removes the link locally; that clean manifest may replace
+  // the legacy remote one as long as it is the only side that changed.
+  await put(roomA, "plugins.json", JSON.stringify({ version: 1, plugins: [{ name: "dsh-context", version: "0.94.1" }] }))
+  const repaired = engineFor({ server, token, room: roomA, state: legacyState, extra: { id: "dsh" } })
+  await repaired.push()
+  await puller.pull()
+  assert.equal(await read(roomB, "plugins.json"), await read(roomA, "plugins.json"))
+})
+
 test("a token is bound to the server that issued it", async (t) => {
   const dir = await tempDir()
   const store = createFileStore(dir)

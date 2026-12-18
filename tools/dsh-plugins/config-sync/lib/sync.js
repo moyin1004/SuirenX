@@ -7,6 +7,7 @@ import { dirname, join } from "node:path"
 import { SyncError, blobIdOf } from "./protocol.js"
 import { mergeTrees, toMap } from "./merge.js"
 import { entryOf, isPassthrough, listFiles, readRemoteForm, toLocalForm } from "./adapters.js"
+import { MANIFEST_FILE, localLinkEntries, parseManifest } from "./plugins.js"
 
 const NEWLINE = String.fromCharCode(10)
 const QUOTE_DOUBLE = String.fromCharCode(34)
@@ -132,6 +133,44 @@ export function createSync({
       map.set(path, { entry: entryOf(path, bytes), bytes })
     }
     return map
+  }
+
+  function linksInManifestBytes(bytes) {
+    try {
+      return localLinkEntries(parseManifest(JSON.parse(bytes.toString("utf8"))))
+    } catch {
+      return []
+    }
+  }
+
+  function linkError(links, source) {
+    return new SyncError(
+      "local-link",
+      "plugins.json contains local link specs that cannot be synced (" + source + "): "
+        + links.map(entry => entry.name).join(", ") + "; keep link dependencies in this profile's package.json only",
+      { source, entries: links.map(entry => ({ name: entry.name, spec: entry.spec })) },
+    )
+  }
+
+  /** Machine-local link specs must not enter the shared manifest in either direction. */
+  function assertLocalManifestPortable(local) {
+    if (adapter.id !== "dsh") return
+    const value = local.get(MANIFEST_FILE)
+    if (value === undefined) return
+    const links = linksInManifestBytes(value.bytes)
+    if (links.length > 0) throw linkError(links, "local")
+  }
+
+  async function assertMergedManifestPortable(tree, local) {
+    if (adapter.id !== "dsh") return
+    const entry = tree.entries.find(item => item.path === MANIFEST_FILE)
+    if (entry === undefined) return
+    const current = local.get(MANIFEST_FILE)
+    const bytes = current !== undefined && current.entry.blob === entry.blob
+      ? current.bytes
+      : await client.getBlob(entry.blob)
+    const links = linksInManifestBytes(bytes)
+    if (links.length > 0) throw linkError(links, "merged")
   }
 
   function managedTree(tree) {
@@ -296,6 +335,7 @@ export function createSync({
 
   async function pull() {
     const local = await scanLocal()
+    assertLocalManifestPortable(local)
     const rawRemote = await remoteTree()
     const remote = managedTree(rawRemote)
     const state = await loadState()
@@ -313,6 +353,7 @@ export function createSync({
       tree.entries.push(copy.entry)
       tree.entries = sortEntries(tree.entries)
     }
+    await assertMergedManifestPortable(tree, local)
     const plan = await planApply(tree, local, overrides)
     const backupDir = await apply(plan)
     await saveState(rawRemote.revision, remote)
@@ -331,6 +372,7 @@ export function createSync({
 
   async function push() {
     const local = await scanLocal()
+    assertLocalManifestPortable(local)
     const findings = findSecrets(local)
     if (findings.length > 0 && !allowSecrets) {
       throw new SyncError(
@@ -355,6 +397,7 @@ export function createSync({
       entries: sortEntries([...merged.tree.entries, ...merged.copies.map((copy) => copy.entry), ...kept.entries]),
       tombstones: Array.from(new Set([...merged.tree.tombstones, ...kept.tombstones])).sort(),
     }
+    await assertMergedManifestPortable(tree, local)
     // Only content the server does not already hold is uploaded, so the count
     // reports real uploads instead of every file the tree repeats.
     const remoteBlobs = new Set(rawRemote.entries.map((entry) => entry.blob))

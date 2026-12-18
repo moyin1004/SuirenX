@@ -43,12 +43,18 @@ commit still holds that manifest and that the bundle has not changed since.
 
 ## Install
 
-- From this checkout: **Plugins -> Add plugin**, with an absolute path to the
-  bundle directory, or `dsh plugin --profile <name> add link:/absolute/path`.
 - From the index: add the index source in Discover. Either a Git source
   (`git+https://github.com/moyin1004/SuirenX.git?path=tools%2Fdsh-plugins%2Findex.json`)
   or the raw JSON file. A private repository needs this machine's Git credentials
-  before either form works.
+  before either form works. Install the bundle from the market; no local checkout
+  is needed.
+- Directly from Git, using the commit pinned in `index.json`:
+  `dsh plugin --profile <name> add 'git+https://github.com/moyin1004/SuirenX.git#<commit>&path:/tools/dsh-plugins/<name>'`.
+  DSH installs the package into the profile's own `node_modules`.
+- For plugin development from a checkout only: **Plugins -> Add plugin**, with an
+  absolute path to the bundle directory, or `link:/absolute/path` via the CLI.
+  Such a link is local and breaks when the checkout moves; it must never enter
+  `plugins.json` or a synced manifest.
 - Publishing to npm later keeps every entry valid: the index format allows a
   registry source per version instead of a commit.
 

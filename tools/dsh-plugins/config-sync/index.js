@@ -20,7 +20,7 @@ import {
   spaceKeyOf,
 } from "./lib/auth.js"
 import { adapterIds, resolveAdapter } from "./lib/adapters.js"
-import { applyPlugins, captureManifest, planPlugins, readManifest } from "./lib/plugins.js"
+import { applyPlugins, captureManifest, localLinkEntries, planPlugins, readManifest } from "./lib/plugins.js"
 import { createSync } from "./lib/sync.js"
 import { buildTool } from "./lib/tool.js"
 
@@ -226,6 +226,7 @@ export function apply(ctx, config = {}) {
       ...base,
       manifest: { present: manifest.present, version: manifest.version, plugins: manifest.plugins },
       plan: planPlugins({ manifest, dependencies, bundles }),
+      localLinks: localLinkEntries(manifest).map(entry => ({ name: entry.name, spec: entry.spec })),
     }
   }
 

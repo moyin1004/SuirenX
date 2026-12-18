@@ -14,6 +14,11 @@ install state and are left alone on both sides. The plugin page lists entries
 that `plugins.json` declares but this machine lacks and installs them only when
 you confirm.
 
+`plugins.json` cannot carry machine-local `link:` specs. A local link stays in
+the profile's `package.json`; capture omits it, both push and pull refuse a
+manifest containing one, and the plugin page warns about such entries with a
+one-click way to remove them.
+
 It never transfers credential stores, sessions, caches or `node_modules`, never
 takes a token as an argument, and refuses to upload a file that looks like it
 contains a literal secret unless you opt in.

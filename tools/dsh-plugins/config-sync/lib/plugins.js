@@ -2,6 +2,7 @@
  * Machine-neutral plugin intent. plugins.json travels with the synced settings
  * and names the bundles this profile wants on a machine; installing it is a
  * separate, user-confirmed action because packages execute code locally.
+ * Machine-local `link:` dependencies are not portable and never enter it.
  */
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -64,6 +65,17 @@ function invalid(message) {
 export function specOf(entry) {
   if (entry.spec !== undefined) return entry.spec
   return entry.version === undefined ? entry.name : entry.name + "@" + entry.version
+}
+
+/** Whether an install spec points at a directory on this machine only. */
+export function isLocalLinkSpec(spec) {
+  return typeof spec === "string" && spec.trim().toLowerCase().startsWith("link:")
+}
+
+/** Manifest entries whose explicit install spec is a machine-local link. */
+export function localLinkEntries(manifest) {
+  if (manifest === null || typeof manifest !== "object" || !Array.isArray(manifest.plugins)) return []
+  return manifest.plugins.filter(entry => entry !== null && typeof entry === "object" && isLocalLinkSpec(entry.spec))
 }
 
 function validateEntry(raw, index) {
@@ -346,20 +358,25 @@ function localPin(entry, declared) {
  * bundle is selected now and the version or spec this profile actually
  * depends on, and selected bundles missing from the manifest are appended.
  * A switched-off entry stays in the file with `enabled: false` so applying
- * the manifest does not select it.
+ * the manifest does not select it. Local `link:` dependencies stay only in
+ * the profile's package.json and are omitted from the manifest.
  */
 export function captureManifest({ manifest, dependencies = {}, bundles = [] }) {
   const selected = new Set(bundles)
   const seen = new Set()
   const plugins = []
   for (const entry of manifest.plugins) {
-    plugins.push({ ...localPin(entry, dependencies[entry.name]), enabled: selected.has(entry.name) })
     seen.add(entry.name)
+    const pinned = localPin(entry, dependencies[entry.name])
+    // A link: dependency is machine-local and stays only in package.json.
+    if (isLocalLinkSpec(pinned.spec)) continue
+    plugins.push({ ...pinned, enabled: selected.has(entry.name) })
   }
   const added = []
   for (const name of selected) {
     if (seen.has(name) || CORE_BUNDLES.has(name)) continue
     const entry = localPin({ name }, dependencies[name])
+    if (isLocalLinkSpec(entry.spec)) continue
     entry.enabled = true
     added.push(entry)
   }

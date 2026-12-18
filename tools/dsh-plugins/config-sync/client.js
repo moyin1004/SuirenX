@@ -100,10 +100,13 @@ window.__ModuleLoader__.load({
       pluginsSelectionHint: '启用/停用会写回 profile 的 package.json。',
       pluginsApply: '安装 / 升级 / 应用选择',
       pluginsManifestInvalid: 'plugins.json 无效：',
+      pluginsLocalLinks: 'plugins.json 包含本机 link 依赖，不能同步：',
+      pluginsLocalLinkRule: 'link: 依赖只属于本机，保留在 profile 的 package.json，不写入也不同步 plugins.json。',
+      syncLocalLink: 'plugins.json 包含本机 link 依赖，已拒绝同步。请删除这些条目，或使用「以本机为准写入清单」移除。',
       pluginsCapture: '以本机为准写入清单',
       pluginsCaptureConfirm: '用这台机器的插件选择与已安装版本覆盖清单里的 enabled、version 和 spec？这会改变共享的 plugins.json，另一台机器下次应用时会跟随。',
       pluginsCaptured: '已按本机状态写入清单，记得同步',
-      pluginsCaptureHint: '读取本机 package.json 的 bundle 选择与 dependencies 写回 plugins.json：更新 enabled，并把适用条目的 version/spec 改成本机已安装的版本或 link 路径；被关闭的条目保留为 enabled:false。',
+      pluginsCaptureHint: '读取本机 package.json 的 bundle 选择与 dependencies 写回 plugins.json：更新 enabled，并把适用条目的 version/spec 改成本机已安装的版本；本机 link 依赖不会写入清单。被关闭的条目保留为 enabled:false。',
     }
     const en = {
       summary: 'Config sync',
@@ -196,10 +199,13 @@ window.__ModuleLoader__.load({
       pluginsSelectionHint: 'Enabling or disabling writes the profile package.json selection.',
       pluginsApply: 'Install / upgrade / apply selection',
       pluginsManifestInvalid: 'plugins.json is invalid: ',
+      pluginsLocalLinks: 'plugins.json has machine-local link specs and cannot sync them:',
+      pluginsLocalLinkRule: 'link: dependencies stay local to this profile\'s package.json and are never written to or synced through plugins.json.',
+      syncLocalLink: 'plugins.json contains machine-local link specs, so the sync was refused. Remove them with Use this machine or edit the manifest.',
       pluginsCapture: 'Use this machine',
       pluginsCaptureConfirm: 'Overwrite the enabled flags in plugins.json with this machine\'s current bundle selection and installed versions? This changes the shared manifest, and the other machine will follow on its next apply.',
       pluginsCaptured: 'Manifest updated from this machine; sync it now.',
-      pluginsCaptureHint: 'Reads this profile\'s bundle selection and dependencies; writes enabled, and replaces version/spec for entries that apply here with this machine\'s installed version or link path. Entries that are off stay in the manifest as enabled:false.',
+      pluginsCaptureHint: 'Reads this profile\'s bundle selection and dependencies; writes enabled, and replaces version/spec for entries that apply here with this machine\'s installed version. Machine-local link dependencies are not written to the manifest. Entries that are off stay in the manifest as enabled:false.',
     }
 
     async function api(path, options = {}) {
@@ -377,6 +383,7 @@ window.__ModuleLoader__.load({
             setConflict({ direction, paths: Array.isArray(error.details?.paths) ? error.details.paths : [] })
           }
           else if (error.code === 'secrets') { setFailure(t('syncSecrets')); setSecretConsent(true) }
+          else if (error.code === 'local-link') setFailure(t('syncLocalLink'))
           else if (error.code === 'not-paired') setFailure(t('notPairedError'))
           else setFailure(t('failed'))
         } finally {
@@ -567,11 +574,15 @@ window.__ModuleLoader__.load({
           ? h('div', { style: styles.panel },
             h('strong', { style: styles.label }, t('pluginsTitle')),
             h('p', { style: styles.hint }, t('pluginsHint')),
+            h('p', { style: styles.hint }, t('pluginsLocalLinkRule')),
             pluginPlan.manifest?.present === false
               ? h('p', { style: styles.hint }, t('pluginsNoManifest'))
               : null,
             pluginPlan.error
               ? h('p', { style: styles.bad }, t('pluginsManifestInvalid') + (pluginPlan.error.message ?? ''))
+              : null,
+            pluginPlan.localLinks?.length > 0
+              ? h('p', { style: styles.bad }, t('pluginsLocalLinks') + ' ' + pluginPlan.localLinks.map((entry) => entry.name + ' (' + entry.spec + ')').join(', '))
               : null,
             missingPlugins.length + upgradablePlugins.length + enablePlugins.length + disablePlugins.length > 0
               ? h('div', { style: styles.section },
@@ -601,7 +612,7 @@ window.__ModuleLoader__.load({
                     pluginBusy ? t('pluginsInstalling') : t('pluginsApply'))
                   : h('p', { style: styles.hint }, t('pluginsInstallerUnavailable')),
               )
-              : (pluginPlan.manifest?.present === true && (pluginPlan.plan?.wanted?.length ?? 0) > 0 && driftOnly.length === 0
+              : (pluginPlan.manifest?.present === true && (pluginPlan.plan?.wanted?.length ?? 0) > 0 && driftOnly.length === 0 && (pluginPlan.localLinks?.length ?? 0) === 0
                 ? h('p', { style: styles.ok }, t('pluginsAllPresent'))
                 : null),
             driftOnly.length > 0

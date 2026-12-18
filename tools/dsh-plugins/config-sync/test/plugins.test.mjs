@@ -8,6 +8,8 @@ import {
   captureManifest,
   compareVersions,
   installMissing,
+  isLocalLinkSpec,
+  localLinkEntries,
   parseManifest,
   planPlugins,
   readManifest,
@@ -65,6 +67,16 @@ test("hosts is dropped and duplicate names always fail", () => {
     { name: "a", spec: "link:/one", hosts: ["mbp"] },
     { name: "a", spec: "link:/two", hosts: ["desktop"] },
   ] }), /duplicate plugin a/)
+})
+
+test("local link entries are reported and never captured into the shared manifest", () => {
+  const manifest = parseManifest({ plugins: [
+    { name: "normal", version: "1.0.0" },
+    { name: "linked", spec: "link:/Users/me/Desktop/plugin" },
+  ] })
+  assert.equal(isLocalLinkSpec("link:/Users/me/Desktop/plugin"), true)
+  assert.equal(isLocalLinkSpec("normal@1.0.0"), false)
+  assert.deepEqual(localLinkEntries(manifest).map(entry => entry.name), ["linked"])
 })
 
 test("the plan separates missing plugins from version drift", () => {
@@ -149,11 +161,10 @@ test("capture records the current selection and appends missing bundles", () => 
     ["on", true],
     ["off", false],
     ["added", true],
-    ["linked", true],
   ])
   assert.equal(captured.plugins.some((entry) => entry.name === "@deepseek-ai/dsh-base"), false)
   assert.equal(captured.plugins.find((entry) => entry.name === "added").version, "3.0.0")
-  assert.equal(captured.plugins.find((entry) => entry.name === "linked").spec, "link:/tmp/x")
+  assert.equal(captured.plugins.some((entry) => entry.name === "linked"), false)
 
   const again = captureManifest({ manifest: captured, dependencies, bundles: ["on", "added", "linked"] })
   assert.deepEqual(again.plugins, captured.plugins)
@@ -173,8 +184,7 @@ test("capture adopts this machine's installed versions and specs", () => {
   const captured = captureManifest({ manifest, dependencies, bundles })
   const byName = Object.fromEntries(captured.plugins.map((entry) => [entry.name, entry]))
   assert.equal(byName["dsh-context"].version, "0.95.0")
-  assert.equal(byName.linked.spec, "link:/new")
-  assert.equal(byName.linked.version, undefined)
+  assert.equal(byName.linked, undefined)
   assert.equal(byName.switched.version, "2.0.0")
   assert.equal(byName.switched.spec, undefined)
   assert.equal(byName.missing.version, "1.0.0")
