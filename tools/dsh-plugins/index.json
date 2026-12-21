@@ -36,12 +36,12 @@
       },
       "versions": [
         {
-          "version": "0.7.7",
-          "publishTimestamp": 1797571100,
+          "version": "0.8.0",
+          "publishTimestamp": 1797829160,
           "source": {
             "type": "git",
             "url": "https://github.com/moyin1004/SuirenX.git",
-            "commit": "e4088a306aed5c4dd829ef7b455a5bfa4ef432da",
+            "commit": "ee772fb94c94eee39085ca57da5840188f3c2050",
             "path": "tools/dsh-plugins/config-sync"
           },
           "engines": {

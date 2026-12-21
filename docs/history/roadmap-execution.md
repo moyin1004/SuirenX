@@ -975,3 +975,8 @@ Android/iOS 首页资产集合统一为未归档且服役中；资产页在当�
 - Release 附件：app-release-signed.apk、app-release-signed.apk.sha256、app-release-signature.txt、suirenx-build.json、suirenx-release-tooling.json。重新下载后 SHA-256 为 `1fbc0dde13f08f67d15c34439c2b4be2fa23b37ad898ce75ed492c4cc1febb7e`，与附件一致。
 - 已删除远端与本地分支 `codex/v0.1.3`、`codex/v0.1.4`、`codex/v0.1.5`、`feat/dsh-plugins-config-sync`、`feat/v0.1.2`，仅保留 main。
 
+## 2026-12-21：配置同步插件 0.8.0 发布
+
+维护者要求提交并发布加密 API 密钥同步能力。功能提交 `ee772fb94c94eee39085ca57da5840188f3c2050` 已推送到 main，插件版本为 0.8.0：默认关闭，仅同步 DSH 凭据库中的 `refs` 与 `kind: api-key` 记录；口令经 scrypt 派生后在本机用 AES-256-GCM 加密，服务器只保存 `.config-sync/keys.json` 密文，普通配置同步按 passthrough 保留该文件。新增插件页解锁/推送/拉取/冲突处理、`keys_*` 工具动作、CLI `keys-*` 命令与本地凭据文件备份，OAuth grant、设备会话和 `.env` 不进入同步。
+
+发布门禁复跑 55 项插件测试、修改文件语法检查与 `git diff --check` 均通过。`tools/dsh-plugins/index.json` 已按实现提交重钉到 0.8.0，并通过 `node tools/dsh-plugins/scripts/build-index.mjs --check`。本次不改变产品版本、不创建产品 tag，也不部署服务端。

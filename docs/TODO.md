@@ -121,7 +121,7 @@ iOS 设置首页整栏点击已修复：7 栏空白与内边距均可导航，iP
 - 2026-12-14 0.7.5：去掉 `hosts` 支持——清单不再按主机名筛选，未知的 `hosts` 字段会被丢弃，同名条目一律视为重复；本机 `plugins.json` 已合并为一条无 `hosts` 的 `@suirenx/dsh-config-sync` link 条目并推送。42 项插件测试通过。
 - 2026-12-14 修复 0.7.6：升级 official bundle（如 `@deepseek-ai/dsh-subagent-codex`）时改走与插件页相同的 `removeBundle` → `installBundle` 精确版本流程并在失败时恢复旧版本，不再走仅接受第三方包的 `updateBundle`；44 项插件测试通过，索引 pin 待更新。
 - 2026-12-18 修复 0.7.7：config-sync 禁止同步本机 `link:` 依赖：`captureManifest` 省略 link 条目，push / pull 双向拒绝含 link 的 `plugins.json`，插件页显示本机 link 警告并引导用「以本机为准写入清单」移除；46 项插件测试通过。
-- 2026-12-21 新增 0.8.0 加密密钥同步：默认关闭，仅同步 DSH 凭据库中的 `refs` 与 `kind: api-key` 记录（OAuth grant、设备会话、`.env` 永不同步）；口令经 scrypt 派生后在本机用 AES-256-GCM 加密，服务器只保存 `.config-sync/keys.json` 密文，普通配置同步按 passthrough 保留该文件；提供插件页解锁/推送/拉取/忘记本机材料、`keys_*` 工具动作、CLI `keys-*` 命令与密钥文件备份、三方合并和冲突处理；55 项插件测试通过，插件市场索引 pin 待发布提交后更新。
+- 2026-12-21 发布 0.8.0 加密密钥同步：默认关闭，仅同步 DSH 凭据库中的 `refs` 与 `kind: api-key` 记录（OAuth grant、设备会话、`.env` 永不同步）；口令经 scrypt 派生后在本机用 AES-256-GCM 加密，服务器只保存 `.config-sync/keys.json` 密文，普通配置同步按 passthrough 保留该文件；提供插件页解锁/推送/拉取/忘记本机材料、`keys_*` 工具动作、CLI `keys-*` 命令与密钥文件备份、三方合并和冲突处理；55 项插件测试通过，实现提交 `ee772fb` 已推送到 main，插件市场索引重钉到 0.8.0 且 `build-index.mjs --check` 通过。
 
 剩余：
 
