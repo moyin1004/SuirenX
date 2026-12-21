@@ -1,6 +1,6 @@
 {
   "name": "@suirenx/dsh-config-sync",
-  "version": "0.7.7",
+  "version": "0.8.0",
   "description": "Sync local application configuration with a config-sync server: DSH first, then opencode, Obsidian and iTerm2.",
   "type": "module",
   "license": "MIT",
@@ -34,6 +34,9 @@
     "@deepseek-ai/dsh-tools": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-credentials": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-authorization": "^0.3.0-rc.1"
+  },
+  "dependencies": {
+    "yaml": "^2.9.0"
   },
   "scripts": { "test": "node --test test/" },
   "dsh": {

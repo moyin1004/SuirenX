@@ -16,8 +16,11 @@ three-way merges on the client, and pairing codes instead of accounts.
 | `obsidian` | `<vault>` | `.obsidian/app.json`, `hotkeys.json`, plugin `data.json`, snippets |
 | `iterm2` | `~` | `Library/Preferences/com.googlecode.iterm2.plist` (normalized through `plutil`) |
 
-Every adapter also lists secrets that are never read: the DSH credential store and
-`.env`, opencode's `service.json`, Obsidian plugin state, and so on.
+Normal file sync never reads the DSH credential store (`~/.dsh/.credentials.yaml`), `.env`,
+opencode's `service.json`, Obsidian plugin state, and so on. The default-off API-key sync
+for DSH described below is the single exception: it reads only stored refs and `api-key`
+records and encrypts them before upload. OAuth grants and device sessions still never
+transfer.
 
 ## Install
 
@@ -36,8 +39,9 @@ dsh plugin --profile desktop add \
   'git+https://github.com/moyin1004/SuirenX.git#<commit>&path:/tools/dsh-plugins/config-sync'
 ```
 
-Use a full commit on the default branch, not a branch name. The bundle has no
-dependencies and no build step, so a Git install needs no `allowBuilds` approval.
+Use a full commit on the default branch, not a branch name. The bundle has one
+pure-JavaScript dependency (`yaml`) and no build step, so a Git install needs no
+`allowBuilds` approval.
 
 `link:/absolute/path/to/tools/dsh-plugins/config-sync` is only for developing the
 plugin from a local checkout: it points at that machine's working tree, breaks
@@ -79,6 +83,7 @@ The row can also be pre-seeded in [cordis.patch.yml](cordis.patch.yml):
 | `conflict` | `abort` | `abort`, `keep-both`, `prefer-local` or `prefer-remote`. |
 | `timeoutMs` | `15000` | Per-request deadline. |
 | `allowSecrets` | `false` | Upload files that look like they contain a literal secret. |
+| `syncKeys` | `false` | Enable the separate end-to-end encrypted DSH API-key sync panel and actions. |
 
 ### What the DSH adapter syncs
 
@@ -93,6 +98,50 @@ profile `package.json` is read only to compare it with `plugins.json`.
 Local `link:` dependencies are machine-local too. Capture leaves them out of
 `plugins.json`, and push and pull refuse a manifest that contains one, because
 an absolute path from one machine is meaningless (or dangerous) on another.
+
+### Sync API keys (opt-in, end-to-end encrypted)
+
+API-key sync is off by default and applies to the DSH adapter. It runs only from
+its own panel, `config_sync` actions or CLI commands; ordinary config push/pull
+and schedules never include keys. Enable **Sync API keys** in the configuration
+page and save.
+
+- **What is included:** stored DSH `refs` (named API keys) and credential records
+  with `kind: api-key`, including model-provider records such as
+  `llm-pi-ai/opencode-go` and their provider environment values. OAuth `grant`
+  records, device sessions, config-sync tokens and unrelated metadata are never
+  included. `.env` files are not read.
+- **Encryption:** the sync passphrase (at least 12 characters) is stretched with
+  scrypt (`N=32768`, `r=8`, `p=1`, random salt) and used for AES-256-GCM. Only
+  the encrypted envelope is uploaded, to the reserved `.config-sync/keys.json`
+  path in the same space. The server never receives the passphrase or plaintext.
+  The derived unlock material stays only in
+  `~/.config/config-sync/key-material.json` (mode `0600`), never in configuration
+  and never in the sync tree. The passphrase itself is not stored.
+- **First use and another machine:** in the API key sync panel enter a passphrase
+  and press **Unlock**. On the first machine this sets the passphrase for the new
+  bundle; press **Upload and merge keys**. On another machine paired to the same
+  space, enter the same passphrase and press **Pull keys**. On first setup the
+  plugin asks for the passphrase twice. A wrong passphrase for an existing
+  bundle is refused before anything is written.
+- **Merge and conflicts:** changes are merged three ways per entry using only
+  hashes of the last exchanged values, so local state does not hold a second
+  plaintext copy. Independent adds, updates and deletions combine; a conflict
+  stops unless the run uses `prefer-local` or `prefer-remote`. **Forget local
+  unlock material** removes only this machine's derived material, not keys on
+  this machine or the server.
+- **Files and backups:** local writes go through the DSH credentials service
+  when available, otherwise through an atomic owner-only update of
+  `.credentials.yaml` that preserves comments and unrelated grant records. A
+  pull or push that changes local keys first backs up `.credentials.yaml` under
+  `~/.config/config-sync/backups/keys/<space>-<server>/<timestamp>/`. Normal
+  config sync treats `.config-sync/keys.json` as passthrough in both directions,
+  so it never overwrites or applies the ciphertext as a profile file.
+- **Limits:** key sync is separate from scheduled synchronization. There is no
+  passphrase rotation in this version; forgetting the passphrase makes the
+  server ciphertext unrecoverable, although the local DSH keys remain readable.
+  Use a fresh space or reset through your DSH credential store if the passphrase
+  is lost.
 
 Installation stays explicit: a pull never installs anything, and a synced
 manifest is still just data until you press the install button. Because
@@ -195,10 +244,16 @@ A new machine is restored in this order; the sync plugin cannot install itself.
 5. Restart DSH so the patch rows and the new bundles load, then sign in to the
    account providers again: the DeepSeek account and Notion OAuth both keep
    their grant on the machine, not in the synced files.
+6. If API-key sync is enabled, open its panel on the new machine, enter the same
+   sync passphrase and press **Pull keys**. This restores stored refs and
+   `api-key` records; OAuth sign-ins still stay per-machine and may need to be
+   repeated.
 
 What a manifest cannot carry:
 
-- credentials and OAuth grants (.credentials.yaml is never read);
+- OAuth grants and device sessions (ordinary config sync never reads
+  `.credentials.yaml`; only the explicit encrypted API-key sync handles stored
+  refs and `api-key` records);
 - browser-local display preferences and workspaces;
 - `~/.dsh/skills` (the skill library is machine state);
 - local directory links (`link:` install specs); keep those in the profile's
@@ -252,6 +307,12 @@ parameter, because tool arguments are recorded in the session log.
   without changing the plugin configuration.
 - `pair` / `pair_issue` redeem and mint pairing codes.
 - `logout` revokes this device and forgets its token.
+- `keys_status` reports whether local API-key sync is unlocked and how many
+  local/server entries it sees, without returning values.
+- `keys_push` and `keys_pull` merge stored DSH refs and `api-key` records. They
+  take no passphrase parameter: unlock first in the plugin page or with the CLI,
+  or the action reports `keys-locked`.
+- `keys_forget` forgets only this machine's local unlock material.
 
 The plugin's detail page also exposes **Pull now** and **Push now**, plus a
 schedule of off / every minute / every hour / every day. A scheduled run uses
@@ -274,22 +335,37 @@ config-sync status  --space dsh/desktop --root ~/.dsh/profiles/desktop
 config-sync pull    --space dsh/desktop
 config-sync push    --policy keep-both
 config-sync logout
+config-sync keys-status --space dsh/desktop
+config-sync keys-unlock --space dsh/desktop
+config-sync keys-push   --space dsh/desktop
+config-sync keys-pull   --space dsh/desktop
+config-sync keys-forget --space dsh/desktop
 ```
 
 Options: `--server`, `--space`, `--adapter`, `--profile`, `--root`, `--vault`,
-`--device`, `--policy`, `--allow-secrets`, `--json`. Environment: `CONFIG_SYNC_URL`,
-`CONFIG_SYNC_SPACE`, `CONFIG_SYNC_ADMIN_TOKEN`, `CONFIG_SYNC_HOME`.
+`--device`, `--policy`, `--allow-secrets`, `--credentials`, `--json`.
+Environment: `CONFIG_SYNC_URL`, `CONFIG_SYNC_SPACE`, `CONFIG_SYNC_ADMIN_TOKEN`,
+`CONFIG_SYNC_HOME`, `CONFIG_SYNC_KEY_PASSPHRASE`, `DSH_HOME`. For `keys-unlock`
+the passphrase comes from `CONFIG_SYNC_KEY_PASSPHRASE` or standard input; it is
+never a command-line flag. `keys-push` and `keys-pull` use the already stored
+local unlock material, or unlock first when that environment variable is set.
 
 ## Safety
 
 - A pull or push backs up every touched file under
   `~/.config/config-sync/backups/<space>/<timestamp>/` before writing.
+- API-key sync backs up `.credentials.yaml` under
+  `~/.config/config-sync/backups/keys/<space>-<server>/<timestamp>/` before it
+  writes local key changes.
 - Writes are temporary file plus rename; a crash leaves the old file.
 - Downloads are verified against the tree's SHA-256 before anything is written.
 - A conflict stops the operation by default; nothing is overwritten. The plugin
   page lists the conflicted paths and offers keep both, use local, or use server.
 - `${var:NAME}` placeholders are filled from the environment on write, so machine
   values never leave the machine.
+- API-key sync encrypts the selected DSH key subset on the client with a
+  passphrase-derived AES-256-GCM key; only ciphertext reaches the server, and the
+  reserved ciphertext path is never applied as a profile file by ordinary config sync.
 
 ## Limits
 
@@ -307,7 +383,9 @@ Options: `--server`, `--space`, `--adapter`, `--profile`, `--root`, `--vault`,
   registered, the plugin page renders its icon/detail document and row
   configuration, and both the pairing route and the authorization flow methods
   committed a grant against a real server.
-- `node_modules`, sessions, caches and credentials are never transferred.
+- `node_modules`, sessions, caches, `.env`, OAuth grants and device credentials
+  are never transferred; API keys move only through the separate, explicit,
+  encrypted key-sync path. Key sync is manual and not part of scheduled runs.
 - The manifest proves an entry is installed, not that it is working. Selection
   is managed only when `enabled` is present; without it, enabling stays in the
   plugin page or `plugin_manager`, and every pinned entry is still installed.
@@ -320,7 +398,8 @@ Options: `--server`, `--space`, `--adapter`, `--profile`, `--root`, `--vault`,
 
 ```sh
 cd tools/dsh-plugins/config-sync
-node --test test/
+npm install
+npm test
 ```
 
 `test/mock-server.mjs` is a complete reference implementation of the protocol.

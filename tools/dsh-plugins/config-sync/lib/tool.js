@@ -14,19 +14,21 @@ export function buildTool({ defineTool, service }) {
       "and refuses to overwrite when both sides changed the same file. On a conflict, retry the same",
       "action with a conflict policy instead of editing the plugin configuration. pair redeems a one-time pairing",
       "code on a new machine and pair_issue mints one on this machine. Tokens are never parameters:",
-      "they live in the credential store. Credentials, sessions and caches are never transferred.",
+      "they live in the credential store. API keys can be synced only after explicit opt-in and local unlock;",
+      "keys_push and keys_pull never accept a passphrase because tool arguments enter the session log. OAuth grants,",
+      "sessions and caches are never transferred.",
     ].join(" "),
     parameters: {
       action: {
         type: "string",
         required: true,
-        enum: ["status", "pull", "push", "plugins", "pair", "pair_issue", "logout"],
-        description: "status: compare only. pull: merge and write locally. push: merge and upload. plugins: compare plugins.json with this profile's dependencies without installing. pair: redeem a pairing code. pair_issue: mint a pairing code for another machine. logout: forget this machine's token.",
+        enum: ["status", "pull", "push", "plugins", "pair", "pair_issue", "logout", "keys_status", "keys_push", "keys_pull", "keys_forget"],
+        description: "status: compare only. pull: merge and write locally. push: merge and upload. plugins: compare plugins.json with this profile's dependencies without installing. pair: redeem a pairing code. pair_issue: mint a pairing code for another machine. logout: forget this machine's token. keys_status: inspect opt-in encrypted API-key sync. keys_push / keys_pull: merge DSH credential refs and api-key records after local unlock. keys_forget: forget only this machine's local unlock material.",
       },
       conflict: {
         type: "string",
         enum: ["abort", "keep-both", "prefer-local", "prefer-remote"],
-        description: "Conflict policy for pull, push and sync. Default abort: stop without writing and report the paths. After that, retry the same action with keep-both (write the local copy beside the remote file), prefer-local, or prefer-remote.",
+        description: "Conflict policy for pull, push, sync and API-key sync. Default abort: stop without writing and report the paths. After that, retry the same action with keep-both (write the local copy beside the remote file; API-key sync treats it as abort), prefer-local, or prefer-remote.",
       },
       code: {
         type: "string",

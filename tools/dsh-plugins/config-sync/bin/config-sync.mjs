@@ -8,6 +8,7 @@ import { createClient, normalizeServerUrl, SyncError } from "../lib/protocol.js"
 import { clearGrant, configSyncHome, createFileStore, requireGrant, saveGrant } from "../lib/auth.js"
 import { BUILTIN_ADAPTERS, adapterIds, resolveAdapter } from "../lib/adapters.js"
 import { createSync } from "../lib/sync.js"
+import { createKeySync, defaultCredentialsPath } from "../lib/keys.js"
 
 const NL = String.fromCharCode(10)
 const argv = process.argv.slice(2)
@@ -51,6 +52,7 @@ function settings() {
     device: flag("device") || hostname(),
     policy: flag("policy", "abort"),
     dir: configSyncHome(),
+    credentialsPath: flag("credentials") || defaultCredentialsPath(),
   }
 }
 
@@ -91,6 +93,24 @@ async function tokenFromArgument() {
   return readStdin()
 }
 
+async function passphraseFromInput() {
+  const provided = process.env.CONFIG_SYNC_KEY_PASSPHRASE ?? ""
+  if (provided !== "") return provided
+  if (process.stdin.isTTY) {
+    process.stderr.write("sync passphrase: ")
+    const value = await new Promise((resolve) => {
+      process.stdin.resume()
+      process.stdin.once("data", (chunk) => {
+        process.stdin.pause()
+        resolve(String(chunk).trim())
+      })
+    })
+    process.stderr.write(NL)
+    return value
+  }
+  return readStdin()
+}
+
 function usage() {
   line("config-sync <command> [options]")
   line("")
@@ -103,9 +123,16 @@ function usage() {
   line("  pull        [--policy abort|keep-both|prefer-local|prefer-remote]")
   line("  push        [--allow-secrets] [--json]")
   line("  adapters                                                     list built-in adapters")
+  line("  keys-status                                                  show encrypted API-key sync state")
+  line("  keys-unlock                                                  unlock with CONFIG_SYNC_KEY_PASSPHRASE or stdin")
+  line("  keys-push   [--policy abort|prefer-local|prefer-remote]      upload/merge encrypted DSH API keys")
+  line("  keys-pull   [--policy abort|prefer-local|prefer-remote]      pull/merge encrypted DSH API keys")
+  line("  keys-forget                                                  forget local unlock material only")
   line("")
   line("Server defaults come from --server or CONFIG_SYNC_URL; a space from --space,")
   line("CONFIG_SYNC_SPACE, or dsh/<profile>. Tokens live in " + configSyncHome() + "/credentials.json.")
+  line("API-key sync reads DSH credentials from " + defaultCredentialsPath() + " unless --credentials is set.")
+  line("The key-sync passphrase is never a command-line flag: use CONFIG_SYNC_KEY_PASSPHRASE or stdin.")
 }
 
 async function main() {
@@ -170,6 +197,22 @@ async function main() {
 
   if (options.serverUrl === "") throw new SyncError("missing-server", "set --server or CONFIG_SYNC_URL")
   const base = normalizeServerUrl(options.serverUrl)
+
+  if (command === "keys-forget") {
+    const keys = createKeySync({
+      serverUrl: base.url,
+      space: options.space,
+      device: options.device,
+      policy: options.policy,
+      dir: options.dir,
+      credentialsPath: options.credentialsPath,
+    })
+    const result = await keys.forget()
+    if (asJson) json(result)
+    else line(result.removed ? "forgot local key unlock material" : "no local key unlock material was stored")
+    return 0
+  }
+
   const grant = await requireGrant({ space: options.space, serverUrl: base.url, store })
   const client = createClient({ serverUrl: base.url, token: grant.token })
 
@@ -195,6 +238,45 @@ async function main() {
       line("valid until " + result.expires_at + ", single use")
       line("on the other machine: config-sync pair " + result.code + " --server " + base.url)
     }
+    return 0
+  }
+
+  if (command === "keys-status" || command === "keys-unlock" || command === "keys-push" || command === "keys-pull") {
+    const keys = createKeySync({
+      client,
+      serverUrl: base.url,
+      space: options.space,
+      device: options.device,
+      policy: options.policy,
+      dir: options.dir,
+      credentialsPath: options.credentialsPath,
+    })
+    let result
+    if (command === "keys-status") {
+      result = await keys.status()
+    } else if (command === "keys-unlock") {
+      result = await keys.unlock(await passphraseFromInput())
+    } else {
+      const passphrase = process.env.CONFIG_SYNC_KEY_PASSPHRASE ?? ""
+      if (passphrase !== "") await keys.unlock(passphrase)
+      result = command === "keys-push" ? await keys.push() : await keys.pull()
+    }
+    if (asJson) {
+      json(result)
+      return 0
+    }
+    if (command === "keys-status") {
+      line("API-key sync: " + (result.unlocked ? "unlocked" : "locked"))
+      line("  local   refs " + result.local.refs + ", api-key records " + result.local.records)
+      line("  server  " + (result.remote.present ? "ciphertext present" : "no keys yet"))
+      return 0
+    }
+    if (command === "keys-unlock") {
+      line("API-key sync unlocked")
+      return 0
+    }
+    line(command + " ok: " + result.changed + " item(s) written locally, "
+      + (result.uploaded ? "encrypted bundle uploaded" : "no upload"))
     return 0
   }
 

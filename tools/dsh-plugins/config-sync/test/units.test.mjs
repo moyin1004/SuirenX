@@ -20,7 +20,7 @@ test("glob matching respects segments and depth", () => {
 test("the DSH adapter syncs settings without install state", () => {
   const dsh = BUILTIN_ADAPTERS.dsh
   assert.deepEqual(dsh.include, ["cordis.patch.yml", "plugins.json"])
-  assert.deepEqual(dsh.passthrough, ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"])
+  assert.deepEqual(dsh.passthrough, ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".config-sync/keys.json"])
 })
 
 test("credential ids satisfy the Host key grammar and keep similar spaces distinct", () => {
@@ -84,7 +84,10 @@ test("the tool takes no token parameter", () => {
   const definition = buildTool({ defineTool: (value) => value, service: { run: async () => ({}) } })
   assert.equal(definition.name, "config_sync")
   assert.deepEqual(Object.keys(definition.parameters).sort(), ["action", "code", "conflict"])
-  assert.deepEqual(definition.parameters.action.enum, ["status", "pull", "push", "plugins", "pair", "pair_issue", "logout"])
+  assert.deepEqual(definition.parameters.action.enum, [
+    "status", "pull", "push", "plugins", "pair", "pair_issue", "logout",
+    "keys_status", "keys_push", "keys_pull", "keys_forget",
+  ])
   assert.deepEqual(definition.parameters.conflict.enum, ["abort", "keep-both", "prefer-local", "prefer-remote"])
   assert.equal(definition.parameters.code.type, "string")
   assert.equal(definition.description.includes("Tokens are never parameters"), true)

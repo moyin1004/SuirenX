@@ -139,9 +139,16 @@ the configured address requires pairing again.
 
 ## What is never transferred
 
-Credential stores, session logs, caches, attachments, plugin `node_modules`, and anything an adapter lists as a
-secret. Values that differ per machine are written as placeholders such as `${var:NAME}` before upload and
-resolved locally on write, so the server never holds them.
+Ordinary tree sync never includes credential stores, session logs, caches, attachments, plugin
+`node_modules`, or anything an adapter lists as a secret. Values that differ per machine are written as
+placeholders such as `${var:NAME}` before upload and resolved locally on write, so the server never holds them.
+
+The DSH client adds one explicit opt-in exception outside ordinary file sync: an encrypted API-key bundle at
+the reserved path `.config-sync/keys.json`. The server stores it as an opaque blob like any other file and
+does not interpret it. The client encrypts only stored credential refs and `api-key` records with
+AES-256-GCM using a key derived from a local passphrase; OAuth grants, device sessions and provider
+passphrases never enter the bundle. Normal config sync treats that path as passthrough in both directions,
+so it is never applied as a profile file and is never overwritten by a stale ordinary config push.
 
 ## Reference client calls
 

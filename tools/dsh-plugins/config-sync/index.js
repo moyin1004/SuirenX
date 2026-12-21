@@ -3,7 +3,7 @@
  * configuration surface that pairs this machine. Protocol and transport live
  * in ./lib so the CLI shares them.
  */
-import { hostname } from "node:os"
+import { hostname, homedir } from "node:os"
 import { readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import Schema from "@deepseek-ai/schemastery"
@@ -23,6 +23,7 @@ import { adapterIds, resolveAdapter } from "./lib/adapters.js"
 import { applyPlugins, captureManifest, localLinkEntries, planPlugins, readManifest } from "./lib/plugins.js"
 import { createSync } from "./lib/sync.js"
 import { buildTool } from "./lib/tool.js"
+import { createKeySync, defaultCredentialsPath } from "./lib/keys.js"
 
 export const name = "config-sync"
 export const inject = ["tools"]
@@ -43,6 +44,7 @@ export const Config = Schema.object({
   schedule: Schema.string().default("off").volatile(),
   timeoutMs: Schema.number().default(15000),
   allowSecrets: Schema.boolean().default(false).volatile(),
+  syncKeys: Schema.boolean().default(false).volatile(),
 })
 
 let credentialKey = (scope, id) => scope + "/" + id
@@ -97,6 +99,7 @@ function routeStatus(error) {
   if (!(error instanceof SyncError)) return 500
   if (error.code === "expired") return 410
   if (error.code === "rate-limited") return 429
+  if (error.code === "keys-conflict") return 409
   if (error.code === "wrong-space") return 409
   if (error.code === "installer-unavailable" || error.code === "nothing-to-install") return 409
   if (error.code === "unsupported-adapter" || error.code === "profile-unreadable") return 400
@@ -115,6 +118,7 @@ export function apply(ctx, config = {}) {
   const dir = configSyncHome()
   const store = createFileStore(dir)
   const credentials = ctx.get("credentials")
+  const credentialsPath = defaultCredentialsPath({ env: process.env, home: homedir() })
 
   const serverUrlOf = () => {
     const configured = String(valueOf(config.serverUrl, ""))
@@ -168,6 +172,30 @@ export function apply(ctx, config = {}) {
       policy: CONFLICT_POLICIES.includes(String(conflictPolicy ?? "")) ? String(conflictPolicy) : policy,
       allowSecrets: allowSecrets === true || valueOf(config.allowSecrets, false) === true,
       dir,
+    })
+  }
+
+  const syncKeysEnabled = () => valueOf(config.syncKeys, false) === true
+
+  function requireKeysEnabled() {
+    if (adapter.id !== "dsh") {
+      throw new SyncError("unsupported-adapter", "API-key sync is available for the DSH adapter only")
+    }
+    if (!syncKeysEnabled()) {
+      throw new SyncError("keys-disabled", "API-key sync is disabled; enable it in the Config sync plugin page")
+    }
+  }
+
+  function keySyncFor(client) {
+    return createKeySync({
+      client,
+      serverUrl: client?.base?.url ?? requireServer().url,
+      space: spaceOf(),
+      device,
+      policy,
+      dir,
+      credentials,
+      credentialsPath,
     })
   }
 
@@ -288,6 +316,39 @@ export function apply(ctx, config = {}) {
     throw new SyncError("bad-direction", "direction must be push or pull")
   }
 
+  async function runKeys(action, { passphrase = "", conflictPolicy } = {}) {
+    requireKeysEnabled()
+    if (action === "forget") {
+      const base = requireServer()
+      const keys = createKeySync({
+        serverUrl: base.url,
+        space: spaceOf(),
+        device,
+        policy,
+        dir,
+        credentials,
+        credentialsPath,
+      })
+      return await keys.forget()
+    }
+    if (action === "status") {
+      const client = await connect()
+      return { ...(await keySyncFor(client).status()), adapter: adapter.id }
+    }
+    if (action !== "unlock" && action !== "push" && action !== "pull") {
+      throw new SyncError("unknown-action", "unknown API-key action " + String(action))
+    }
+    if (action === "unlock" && String(passphrase) === "") {
+      throw new SyncError("keys-weak-passphrase", "enter the API-key sync passphrase")
+    }
+    const client = await connect()
+    const keys = keySyncFor(client)
+    if (action === "unlock") return await keys.unlock(String(passphrase))
+    if (String(passphrase) !== "") await keys.unlock(String(passphrase))
+    if (action === "push") return await keys.push({ policy: conflictPolicy })
+    return await keys.pull({ policy: conflictPolicy })
+  }
+
   async function pairingState() {
     const raw = serverUrlOf()
     const target = spaceOf()
@@ -321,6 +382,12 @@ export function apply(ctx, config = {}) {
       if (action === "pair") return pairWithCode(args.code)
       if (action === "logout") return logoutGrant()
       if (action === "plugins") return localPlugins()
+      if (action === "keys_forget") return runKeys("forget")
+      if (action === "keys_status") return runKeys("status")
+      if (action === "keys_push" || action === "keys_pull") {
+        const conflictPolicy = CONFLICT_POLICIES.includes(String(args.conflict ?? "")) ? String(args.conflict) : undefined
+        return runKeys(action === "keys_push" ? "push" : "pull", { conflictPolicy })
+      }
 
       const client = await connect()
       const conflictPolicy = CONFLICT_POLICIES.includes(String(args.conflict ?? "")) ? String(args.conflict) : undefined
@@ -548,6 +615,90 @@ export function apply(ctx, config = {}) {
             await writeFile(temporary, JSON.stringify(captured, null, 2) + String.fromCharCode(10), { mode: 0o600 })
             await rename(temporary, target)
             jsonResponse(response, 200, { ok: true, plugins: await localPlugins() })
+          } catch (error) {
+            jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
+          }
+        },
+      }),
+      webServer.register({
+        kind: "exact",
+        path: ROUTE_PREFIX + "/keys/state",
+        auth: "required",
+        handler: async (_request, response) => {
+          try {
+            if (adapter.id !== "dsh") {
+              jsonResponse(response, 200, { supported: false, enabled: false, unlocked: false })
+              return
+            }
+            if (!syncKeysEnabled()) {
+              jsonResponse(response, 200, { supported: true, enabled: false, unlocked: false })
+              return
+            }
+            jsonResponse(response, 200, await runKeys("status"))
+          } catch (error) {
+            jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
+          }
+        },
+      }),
+      webServer.register({
+        kind: "exact",
+        path: ROUTE_PREFIX + "/keys/unlock",
+        auth: "required",
+        handler: async (request, response) => {
+          try {
+            const body = await readJSON(request)
+            const passphrase = typeof body.passphrase === "string" ? body.passphrase : ""
+            jsonResponse(response, 200, await runKeys("unlock", { passphrase }))
+          } catch (error) {
+            jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
+          }
+        },
+      }),
+      webServer.register({
+        kind: "exact",
+        path: ROUTE_PREFIX + "/keys/push",
+        auth: "required",
+        handler: async (request, response) => {
+          try {
+            const body = await readJSON(request)
+            const passphrase = typeof body.passphrase === "string" ? body.passphrase : ""
+            const conflict = typeof body.conflict === "string" ? body.conflict : undefined
+            jsonResponse(response, 200, await runKeys("push", { passphrase, conflictPolicy: conflict }))
+          } catch (error) {
+            jsonResponse(response, routeStatus(error), {
+              error: String(error?.message ?? error),
+              code: error?.code,
+              details: error?.details,
+            })
+          }
+        },
+      }),
+      webServer.register({
+        kind: "exact",
+        path: ROUTE_PREFIX + "/keys/pull",
+        auth: "required",
+        handler: async (request, response) => {
+          try {
+            const body = await readJSON(request)
+            const passphrase = typeof body.passphrase === "string" ? body.passphrase : ""
+            const conflict = typeof body.conflict === "string" ? body.conflict : undefined
+            jsonResponse(response, 200, await runKeys("pull", { passphrase, conflictPolicy: conflict }))
+          } catch (error) {
+            jsonResponse(response, routeStatus(error), {
+              error: String(error?.message ?? error),
+              code: error?.code,
+              details: error?.details,
+            })
+          }
+        },
+      }),
+      webServer.register({
+        kind: "exact",
+        path: ROUTE_PREFIX + "/keys/forget",
+        auth: "required",
+        handler: async (_request, response) => {
+          try {
+            jsonResponse(response, 200, await runKeys("forget"))
           } catch (error) {
             jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
           }

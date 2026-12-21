@@ -18,7 +18,13 @@ export const BUILTIN_ADAPTERS = {
     // Settings: the loader patch layer and the machine-neutral plugin intent.
     include: ["cordis.patch.yml", "plugins.json"],
     // Install state, not settings: machine-specific link paths and resolved versions.
-    passthrough: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"],
+    passthrough: [
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      // Reserved for the separate, client-side-encrypted API-key bundle.
+      ".config-sync/keys.json",
+    ],
     exclude: ["node_modules/**", ".git/**", "*.bak-*", "**/*.bak-*"],
     secrets: [".credentials.yaml", ".env", "sessions/**", "storages/**", "cache/**", "attachments/**"],
     vars: [],
