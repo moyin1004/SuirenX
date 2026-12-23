@@ -699,17 +699,49 @@ export function createKeySync({
 
   async function unlockMaterial(passphrase, remote) {
     const existing = await currentMaterial()
+    const given = typeof passphrase === "string" && passphrase !== ""
     if (existing !== undefined) {
-      if (typeof passphrase === "string" && passphrase !== "") {
-        const check = await keyMaterialFromPassphrase(passphrase, existing.kdf)
-        const expected = keyBufferOfMaterial(existing)
-        const actual = Buffer.from(check.key, "base64url")
-        if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-          throw new SyncError("keys-wrong-passphrase", "the API-key sync passphrase is incorrect")
+      let matchesRemote = true
+      if (remote?.envelope !== undefined) {
+        try {
+          await decryptKeyEnvelope(remote.envelope, existing)
+        } catch (error) {
+          if (error?.code !== "keys-wrong-passphrase" && error?.code !== "keys-corrupt") throw error
+          matchesRemote = false
         }
       }
-      if (remote?.envelope !== undefined) await decryptKeyEnvelope(remote.envelope, existing)
-      return existing
+      if (matchesRemote) {
+        if (given) {
+          const check = await keyMaterialFromPassphrase(passphrase, existing.kdf)
+          const expected = keyBufferOfMaterial(existing)
+          const actual = Buffer.from(check.key, "base64url")
+          if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+            throw new SyncError("keys-wrong-passphrase", "the API-key sync passphrase is incorrect")
+          }
+        }
+        return existing
+      }
+      // The stored unlock material cannot open the remote bundle, normally
+      // because another machine set a different passphrase. A provided
+      // passphrase may replace the stale material; without one the caller
+      // must re-enter the current sync passphrase.
+      if (!given) {
+        throw new SyncError(
+          "keys-wrong-passphrase",
+          "this machine's key-sync passphrase does not match the stored bundle; enter the current sync passphrase again",
+        )
+      }
+      try {
+        const replacement = await keyMaterialFromPassphrase(passphrase, remote.envelope.kdf)
+        await decryptKeyEnvelope(remote.envelope, replacement)
+        await materials.set(space, baseUrl, replacement)
+        return replacement
+      } catch (error) {
+        if (error instanceof SyncError && error.code === "keys-wrong-passphrase") {
+          throw new SyncError("keys-wrong-passphrase", "the API-key sync passphrase is incorrect")
+        }
+        throw error
+      }
     }
     if (typeof passphrase !== "string" || passphrase === "") {
       throw new SyncError(
@@ -730,8 +762,14 @@ export function createKeySync({
 
   async function reportStatus(local, material, remote) {
     let remoteBundle
+    let remoteError
     if (remote.envelope !== undefined && material !== undefined) {
-      remoteBundle = await decryptKeyEnvelope(remote.envelope, material)
+      try {
+        remoteBundle = await decryptKeyEnvelope(remote.envelope, material)
+      } catch (error) {
+        if (error?.code !== "keys-wrong-passphrase" && error?.code !== "keys-corrupt") throw error
+        remoteError = { code: error.code, message: String(error.message ?? error) }
+      }
     }
     return {
       ok: true,
@@ -741,8 +779,19 @@ export function createKeySync({
         present: remote.entry !== undefined,
         ...(remoteBundle === undefined ? {} : entryCounts(remoteBundle)),
       },
+      ...(remoteError === undefined ? {} : { remoteError }),
       file: KEY_SYNC_FILE,
     }
+  }
+
+  async function localStatus() {
+    const local = await localBundle()
+    const material = await currentMaterial()
+    return { unlocked: material !== undefined, local: entryCounts(local) }
+  }
+
+  async function isUnlocked() {
+    return (await currentMaterial()) !== undefined
   }
 
   async function status() {
@@ -873,6 +922,8 @@ export function createKeySync({
 
   return {
     status,
+    localStatus,
+    isUnlocked,
     unlock,
     forget,
     push,

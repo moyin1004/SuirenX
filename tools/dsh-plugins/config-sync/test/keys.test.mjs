@@ -324,6 +324,94 @@ test("push and pull share encrypted keys without exposing plaintext or grants", 
   assert.match(aText, /oauth-never-sync/)
 })
 
+test("stale unlock material reports the remote mismatch and a fresh passphrase replaces it", async (t) => {
+  const server = await startMockServer()
+  t.after(() => server.close())
+  const space = "test/keys-stale"
+  const { token } = server.seed(space)
+  const credA = join(await tempDir(), ".credentials.yaml")
+  const credB = join(await tempDir(), ".credentials.yaml")
+  await write(credA, sampleCredentials())
+  await write(credB, "version: 1\nrefs: {}\nrecords: {}\n")
+  const dirA = await tempDir()
+  const dirB = await tempDir()
+  const a = engineFor({ server, token, space, dir: dirA, credentialsPath: credA })
+  const b = engineFor({ server, token, space, dir: dirB, credentialsPath: credB })
+
+  // B creates unlock material while the space is empty; A then uploads a
+  // bundle encrypted with a different passphrase.
+  const other = "a completely different passphrase"
+  await b.unlock(other)
+  assert.equal((await b.localStatus()).unlocked, true)
+  await a.unlock(PASS)
+  await a.push()
+
+  const stale = await b.status()
+  assert.equal(stale.unlocked, true)
+  assert.equal(stale.remote.present, true)
+  assert.equal(stale.remote.refs, undefined)
+  assert.equal(stale.remoteError.code, "keys-wrong-passphrase")
+  await assert.rejects(() => b.pull(), (error) => {
+    assert.equal(error.code, "keys-wrong-passphrase")
+    return true
+  })
+  await assert.rejects(() => b.unlock(other), (error) => {
+    assert.equal(error.code, "keys-wrong-passphrase")
+    return true
+  })
+
+  const replaced = await b.unlock(PASS)
+  assert.equal(replaced.unlocked, true)
+  assert.deepEqual(replaced.remote, { present: true, refs: 2, records: 1 })
+  assert.equal(replaced.remoteError, undefined)
+  const pulled = await b.pull()
+  assert.ok(pulled.changed > 0)
+  const pulledBundle = await readDshKeyBundle(credB)
+  assert.equal(pulledBundle.refs.DEEPSEEK_API_KEY, "sk-deepseek-plaintext-123456")
+  const material = await b.materials.get(space, server.url)
+  const check = await keyMaterialFromPassphrase(PASS, material.kdf)
+  assert.equal(material.key, check.key)
+})
+
+test("the same passphrase works after two machines independently created material", async (t) => {
+  const server = await startMockServer()
+  t.after(() => server.close())
+  const space = "test/keys-salt"
+  const { token } = server.seed(space)
+  const credA = join(await tempDir(), ".credentials.yaml")
+  const credB = join(await tempDir(), ".credentials.yaml")
+  await write(credA, sampleCredentials())
+  await write(credB, "version: 1\nrefs: {}\nrecords: {}\n")
+  const a = engineFor({ server, token, space, dir: await tempDir(), credentialsPath: credA })
+  const b = engineFor({ server, token, space, dir: await tempDir(), credentialsPath: credB })
+
+  // Both machines configure the same passphrase while the space is empty, so
+  // each creates its own random KDF salt and derived key.
+  await a.unlock(PASS)
+  await b.unlock(PASS)
+  const materialA = await a.materials.get(space, server.url)
+  const materialB = await b.materials.get(space, server.url)
+  assert.notEqual(materialA.kdf.salt, materialB.kdf.salt)
+  assert.notEqual(materialA.key, materialB.key)
+  await a.push()
+
+  const stale = await b.status()
+  assert.equal(stale.unlocked, true)
+  assert.equal(stale.remoteError.code, "keys-wrong-passphrase")
+
+  // The same passphrase now re-derives the key with the server's salt.
+  const recovered = await b.unlock(PASS)
+  assert.equal(recovered.unlocked, true)
+  assert.equal(recovered.remoteError, undefined)
+  assert.deepEqual(recovered.remote, { present: true, refs: 2, records: 1 })
+  const updated = await b.materials.get(space, server.url)
+  assert.equal(updated.kdf.salt, materialA.kdf.salt)
+  assert.equal(updated.key, materialA.key)
+  await b.pull()
+  const pulledBundle = await readDshKeyBundle(credB)
+  assert.equal(pulledBundle.refs.DEEPSEEK_API_KEY, "sk-deepseek-plaintext-123456")
+})
+
 test("normal config sync preserves the encrypted key file in both directions", async (t) => {
   const server = await startMockServer()
   t.after(() => server.close())

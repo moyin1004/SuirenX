@@ -122,6 +122,7 @@ iOS 设置首页整栏点击已修复：7 栏空白与内边距均可导航，iP
 - 2026-12-14 修复 0.7.6：升级 official bundle（如 `@deepseek-ai/dsh-subagent-codex`）时改走与插件页相同的 `removeBundle` → `installBundle` 精确版本流程并在失败时恢复旧版本，不再走仅接受第三方包的 `updateBundle`；44 项插件测试通过，索引 pin 待更新。
 - 2026-12-18 修复 0.7.7：config-sync 禁止同步本机 `link:` 依赖：`captureManifest` 省略 link 条目，push / pull 双向拒绝含 link 的 `plugins.json`，插件页显示本机 link 警告并引导用「以本机为准写入清单」移除；46 项插件测试通过。
 - 2026-12-21 发布 0.8.0 加密密钥同步：默认关闭，仅同步 DSH 凭据库中的 `refs` 与 `kind: api-key` 记录（OAuth grant、设备会话、`.env` 永不同步）；口令经 scrypt 派生后在本机用 AES-256-GCM 加密，服务器只保存 `.config-sync/keys.json` 密文，普通配置同步按 passthrough 保留该文件；提供插件页解锁/推送/拉取/忘记本机材料、`keys_*` 工具动作、CLI `keys-*` 命令与密钥文件备份、三方合并和冲突处理；55 项插件测试通过，实现提交 `ee772fb` 已推送到 main，插件市场索引重钉到 0.8.0 且 `build-index.mjs --check` 通过。
+- 2026-12-23 修复 0.8.1（未发版）：密钥同步状态接口改为“本地状态先返回、远端状态尽力读取”，解锁材料与服务器密文不匹配时返回 `remoteError` 并在页面提示重新输入当前同步口令，不再永久停在读取状态；重新输入正确口令会替换本机失效解锁材料。同步口令移入插件页顶部统一配置区，保存即解锁；配置、密钥（仅当已配置口令/存在解锁材料）和插件清单（安装/升级/启用/停用）由「立即拉取 / 立即推送」及定时同步统一执行，未配置口令时跳过密钥同步。新增密钥恢复与统一同步单测；本机 profile 的插件包与 `tools/dsh-plugins/index.json` pin 需在提交后更新到 0.8.1。
 
 剩余：
 

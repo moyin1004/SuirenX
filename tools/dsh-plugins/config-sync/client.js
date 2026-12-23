@@ -43,16 +43,23 @@ window.__ModuleLoader__.load({
       allowSecrets: '允许上传检测到的明文密钥',
       allowSecretsHint: '默认关闭。关闭时会拒绝上传疑似明文密钥；打开后会把它们写入服务器，请确认服务器可信。',
       syncKeys: '同步 API 密钥（端到端加密）',
-      syncKeysHint: '默认关闭。开启后可在下方单独同步 DSH 凭据库里的 API 密钥引用和 api-key 记录；OAuth 授权与设备会话永不同步。密钥在本机用同步口令加密，服务器只保存密文。',
+      syncKeysHint: '默认关闭。开启并设置同步口令后，拉取和推送会同时同步 DSH 凭据库里的 API 密钥引用和 api-key 记录；OAuth 授权与设备会话永不同步。密钥在本机用同步口令加密，服务器只保存密文。',
       keysTitle: 'API 密钥同步',
       keysHint: '同步口令至少 12 个字符，只用于在本机派生加密密钥；口令不会上传，也不会写入配置。首次使用请设置口令，另一台机器输入同一口令。',
       keysPassphrase: '同步口令',
+      keysPassphraseKeep: '同步口令（留空保持不变）',
       keysPassphraseConfirm: '再次输入同步口令',
       keysPassphraseMismatch: '两次输入的同步口令不一致。',
+      keysPassphraseUnlockedHint: '本机已解锁。留空保持不变；输入口令并保存可校验或替换本机解锁材料。',
       keysUnlock: '解锁本机密钥同步',
       keysUnlocking: '解锁中…',
       keysUnlocked: '已解锁',
       keysLocked: '未解锁',
+      keysStateFailed: '无法读取密钥同步状态，请重试。',
+      keysNotConfigured: '未设置同步口令，同步时会跳过密钥同步。',
+      keysMismatch: '本机保存的解锁材料与服务器上的密钥密文不匹配（例如两台机器都先生成过解锁材料，或同步口令已变更）。请输入当前同步口令并保存；口令正确时会按服务器参数重新派生并替换本机材料。',
+      keysRemoteUnavailable: '暂时无法读取服务器上的密钥状态；本地状态不受影响。',
+      keysSkipped: '密钥同步已跳过（未配置同步口令）',
       keysLocal: '本机',
       keysRemote: '服务器',
       keysPush: '上传并合并密钥',
@@ -81,7 +88,7 @@ window.__ModuleLoader__.load({
       saved: '已保存，设置立即生效',
       unavailable: '当前组合没有提供可编辑的配置。',
       readOnly: '此配置由更高优先级的层覆盖，无法在这里保存。',
-      stateLoading: '正在读取配对状态…',
+      stateLoading: '正在读取状态…',
       configured: '服务器已配置',
       notConfigured: '先保存服务器地址和空间',
       paired: '已配对',
@@ -105,7 +112,8 @@ window.__ModuleLoader__.load({
       panelLabel: '配置同步',
       panelHint: '同步服务器、配对与插件清单。',
       pluginsTitle: '插件清单',
-      pluginsHint: 'plugins.json 随配置同步，只声明这台机器想要的插件；安装需要在这里确认，不会自动执行。',
+      pluginsHint: 'plugins.json 随配置同步，只声明这台机器需要的插件与版本；拉取或推送时会自动应用清单。',
+      pluginsIncludedHint: '拉取和推送时会自动应用插件清单：安装缺失插件、升级、启用或停用。',
       pluginsNoManifest: '还没有 plugins.json。把它放进 profile 根目录并同步后，这里会列出本机缺少的插件。',
       pluginsAllPresent: '清单状态已满足。',
       pluginsMissing: '本机缺少插件',
@@ -139,6 +147,7 @@ window.__ModuleLoader__.load({
       pluginsCaptureConfirm: '用这台机器的插件选择与已安装版本覆盖清单里的 enabled、version 和 spec？这会改变共享的 plugins.json，另一台机器下次应用时会跟随。',
       pluginsCaptured: '已按本机状态写入清单，记得同步',
       pluginsCaptureHint: '读取本机 package.json 的 bundle 选择与 dependencies 写回 plugins.json：更新 enabled，并把适用条目的 version/spec 改成本机已安装的版本；本机 link 依赖不会写入清单。被关闭的条目保留为 enabled:false。',
+      retry: '重试',
     }
     const en = {
       summary: 'Config sync',
@@ -174,16 +183,23 @@ window.__ModuleLoader__.load({
       allowSecrets: 'Allow detected plaintext secrets',
       allowSecretsHint: 'Off by default. When off, pushing files with suspected plaintext secrets is refused; when on, those values are uploaded to your server, so only use it with a server you trust.',
       syncKeys: 'Sync API keys (end-to-end encrypted)',
-      syncKeysHint: 'Off by default. When enabled, use the panel below to sync DSH credential refs and api-key records only; OAuth grants and device sessions are never transferred. Keys are encrypted on this machine with a sync passphrase, and the server stores only ciphertext.',
+      syncKeysHint: 'Off by default. When enabled with a sync passphrase configured, pull and push also sync DSH credential refs and api-key records; OAuth grants and device sessions are never transferred. Keys are encrypted on this machine with the sync passphrase; the server stores only ciphertext.',
       keysTitle: 'API key sync',
       keysHint: 'The passphrase needs at least 12 characters and is used only to derive an encryption key on this machine. It is never uploaded or written to configuration. Set it on the first machine and enter the same passphrase on another machine.',
       keysPassphrase: 'Sync passphrase',
+      keysPassphraseKeep: 'Sync passphrase (leave empty to keep)',
       keysPassphraseConfirm: 'Confirm sync passphrase',
       keysPassphraseMismatch: 'The two passphrases do not match.',
+      keysPassphraseUnlockedHint: 'Unlocked on this machine. Leave empty to keep it, or enter the passphrase and save to verify or replace the local unlock material.',
       keysUnlock: 'Unlock key sync on this machine',
       keysUnlocking: 'Unlocking…',
       keysUnlocked: 'Unlocked',
       keysLocked: 'Locked',
+      keysStateFailed: 'Could not read API-key sync state; try again.',
+      keysNotConfigured: 'No sync passphrase is configured, so sync will skip API keys.',
+      keysMismatch: 'The local unlock material does not match the server key bundle (for example both machines created material before any bundle existed, or the sync passphrase changed). Enter the current sync passphrase and save; when it is correct the key is re-derived from the server parameters and replaces the local material.',
+      keysRemoteUnavailable: 'Could not read the server key state right now; local state is unaffected.',
+      keysSkipped: 'API-key sync skipped (no sync passphrase)',
       keysLocal: 'Local',
       keysRemote: 'Server',
       keysPush: 'Upload and merge keys',
@@ -212,7 +228,7 @@ window.__ModuleLoader__.load({
       saved: 'Saved; the change takes effect immediately',
       unavailable: 'This composition does not expose editable configuration.',
       readOnly: 'This configuration is overridden by a higher-priority layer and cannot be saved here.',
-      stateLoading: 'Reading pairing state…',
+      stateLoading: 'Reading state…',
       configured: 'Server configured',
       notConfigured: 'Save a server URL and space first',
       paired: 'Paired',
@@ -236,7 +252,8 @@ window.__ModuleLoader__.load({
       panelLabel: 'Config sync',
       panelHint: 'Sync server, pairing and the plugin manifest.',
       pluginsTitle: 'Plugin manifest',
-      pluginsHint: 'plugins.json travels with the synced settings and only declares what this machine wants; installing needs your confirmation here and never runs automatically.',
+      pluginsHint: 'plugins.json travels with the synced settings and declares what this machine wants and which versions it should use; pull and push apply it automatically.',
+      pluginsIncludedHint: 'Pull and push apply the plugin manifest automatically: install missing plugins, upgrade, enable or disable.',
       pluginsNoManifest: 'No plugins.json yet. Add it to the profile root and sync it, then this panel lists what this machine is missing.',
       pluginsAllPresent: 'The manifest state is satisfied.',
       pluginsMissing: 'Missing on this machine',
@@ -270,6 +287,7 @@ window.__ModuleLoader__.load({
       pluginsCaptureConfirm: 'Overwrite the enabled flags in plugins.json with this machine\'s current bundle selection and installed versions? This changes the shared manifest, and the other machine will follow on its next apply.',
       pluginsCaptured: 'Manifest updated from this machine; sync it now.',
       pluginsCaptureHint: 'Reads this profile\'s bundle selection and dependencies; writes enabled, and replaces version/spec for entries that apply here with this machine\'s installed version. Machine-local link dependencies are not written to the manifest. Entries that are off stay in the manifest as enabled:false.',
+      retry: 'Retry',
     }
 
     async function api(path, options = {}) {
@@ -333,6 +351,8 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [pairing, setPairing] = useState(null)
       const [keyState, setKeyState] = useState(null)
+      const [keyLoading, setKeyLoading] = useState(false)
+      const [keyStateFailed, setKeyStateFailed] = useState(false)
       const [keyPassphrase, setKeyPassphrase] = useState('')
       const [keyPassphraseConfirm, setKeyPassphraseConfirm] = useState('')
       const [keyBusy, setKeyBusy] = useState(false)
@@ -348,6 +368,7 @@ window.__ModuleLoader__.load({
       const [pluginFailure, setPluginFailure] = useState('')
       const [installReport, setInstallReport] = useState(null)
       const [pendingBuilds, setPendingBuilds] = useState([])
+      const [lastDirection, setLastDirection] = useState('push')
 
       useEffect(() => {
         if (!form) return undefined
@@ -377,17 +398,21 @@ window.__ModuleLoader__.load({
       }, [view, loadPairing])
 
       const loadKeyState = useCallback(async () => {
+        setKeyLoading(true)
+        setKeyStateFailed(false)
         try {
           setKeyState(await api('/plugins/config-sync/keys/state'))
         } catch {
           setKeyState(null)
+          setKeyStateFailed(true)
+        } finally {
+          setKeyLoading(false)
         }
       }, [])
 
       useEffect(() => {
-        if (view === 'page' && value.syncKeys === true && pairing?.paired === true) void loadKeyState()
-        else setKeyState(null)
-      }, [view, value.syncKeys, pairing?.paired, loadKeyState])
+        if (view === 'page' && syncKeys) void loadKeyState()
+      }, [view, syncKeys, loadKeyState])
 
       const loadPlugins = useCallback(async () => {
         try {
@@ -406,10 +431,29 @@ window.__ModuleLoader__.load({
       const disabled = busy || snapshot?.status !== 'ready' || snapshot?.writable === false
       const configured = pairing?.configured === true
       const paired = pairing?.paired === true
+      const needsPassphraseConfirm = keyState?.unlocked !== true && keyState?.remote?.present !== true
+      const passphraseReady = Array.from(keyPassphrase).length >= 12
+        && (!needsPassphraseConfirm || keyPassphraseConfirm === keyPassphrase)
+      const localKeys = (keyState?.local?.refs ?? 0) + (keyState?.local?.records ?? 0)
+      const remoteKeys = (keyState?.remote?.refs ?? 0) + (keyState?.remote?.records ?? 0)
+      const keyErrorMessage = (error) => {
+        if (error?.code === 'keys-wrong-passphrase') return t('keysWrongPassphrase')
+        if (error?.code === 'keys-weak-passphrase') return t('keysWeakPassphrase')
+        if (error?.code === 'keys-locked') return t('keysLockedError')
+        if (error?.code === 'keys-disabled') return t('keysDisabledError')
+        if (error?.code === 'unsupported-adapter' || error?.code === 'unsupported-platform') return t('keysUnsupported')
+        return t('failed')
+      }
 
       const save = async () => {
-        setBusy(true); setMessage(''); setFailure('')
+        setBusy(true); setMessage(''); setFailure(''); setKeyNote(''); setKeyFailure(''); setKeyConflict(null)
         try {
+          if (syncKeys && keyPassphrase !== '') {
+            if (Array.from(keyPassphrase).length < 12) { setKeyFailure(t('keysWeakPassphrase')); return }
+            if (needsPassphraseConfirm && keyPassphraseConfirm !== keyPassphrase) {
+              setKeyFailure(t('keysPassphraseMismatch')); return
+            }
+          }
           const ok = await form.mutate([
             { op: 'set', path: ['serverUrl'], value: serverUrl.trim() },
             { op: 'set', path: ['space'], value: space.trim() },
@@ -418,8 +462,24 @@ window.__ModuleLoader__.load({
             { op: 'set', path: ['syncKeys'], value: syncKeys },
           ])
           if (ok) {
+            let unlockFailed = false
+            if (syncKeys && keyPassphrase !== '') {
+              try {
+                await api('/plugins/config-sync/keys/unlock', {
+                  method: 'POST',
+                  body: JSON.stringify({ passphrase: keyPassphrase }),
+                })
+                setKeyPassphrase('')
+                setKeyPassphraseConfirm('')
+              } catch (error) {
+                unlockFailed = true
+                setKeyFailure(keyErrorMessage(error))
+              }
+            }
             setMessage(t('saved'))
             await loadPairing()
+            await loadKeyState()
+            if (!unlockFailed) void loadPlugins()
           } else {
             setFailure(t('saveFailed'))
           }
@@ -449,21 +509,71 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const sync = async (direction, allowSecretsNow = false, conflictPolicy = '') => {
+      const sync = async (direction, options = {}) => {
+        const allowSecretsNow = options.allowSecrets === true
+        const conflictPolicy = options.conflictPolicy ?? ''
+        const approvedBuilds = options.approvedBuilds
+        if (syncKeys && keyPassphrase !== '') {
+          if (Array.from(keyPassphrase).length < 12) { setKeyFailure(t('keysWeakPassphrase')); return }
+          if (needsPassphraseConfirm && keyPassphraseConfirm !== keyPassphrase) {
+            setKeyFailure(t('keysPassphraseMismatch')); return
+          }
+        }
         setBusy(true); setMessage(''); setFailure(''); setSecretConsent(false); setConflict(null)
+        setKeyNote(''); setKeyFailure('')
+        setKeyConflict(null)
+        setPluginNote(''); setPluginFailure(''); setInstallReport(null); setPendingBuilds([])
+        setLastDirection(direction)
         try {
-          const body = { direction, allowSecrets: allowSecretsNow === true }
+          const body = { direction, allowSecrets: allowSecretsNow }
           if (conflictPolicy !== '') body.conflict = conflictPolicy
+          if (syncKeys && keyPassphrase !== '') body.passphrase = keyPassphrase
+          if (Array.isArray(approvedBuilds) && approvedBuilds.length > 0) body.approvedBuilds = approvedBuilds
           const result = await api('/plugins/config-sync/sync', { method: 'POST', body: JSON.stringify(body) })
-          const wrote = result.wrote?.length ?? 0
-          const deleted = result.deleted?.length ?? 0
-          const uploaded = result.uploaded ?? 0
+          const files = result.files ?? {}
+          const wrote = files.wrote?.length ?? 0
+          const deleted = files.deleted?.length ?? 0
+          const uploaded = files.uploaded ?? 0
           const parts = []
           if (uploaded > 0) parts.push(t('syncUploaded') + ' ' + uploaded)
           if (wrote > 0) parts.push(t('syncWrote') + ' ' + wrote)
           if (deleted > 0) parts.push(t('syncDeleted') + ' ' + deleted)
-          setMessage(t('syncDone') + ' · ' + (parts.length > 0 ? parts.join(' · ') : t('syncNoChanges')))
-          void loadPlugins()
+          if (parts.length === 0) parts.push(t('syncNoChanges'))
+          if (result.keys?.skipped === true) {
+            if (result.keys.reason === 'no-passphrase') parts.push(t('keysSkipped'))
+          } else if (result.keys) {
+            const total = (result.keys.total?.refs ?? 0) + (result.keys.total?.records ?? 0)
+            const summary = t('keysDone') + ' · ' + t('keysChanged') + ' ' + String(result.keys.changed ?? 0)
+              + ' · ' + t('keysTotal') + ' ' + String(total)
+            parts.push(summary)
+            setKeyNote(summary)
+            setKeyPassphrase('')
+            setKeyPassphraseConfirm('')
+          }
+          const pluginResult = result.plugins
+          if (pluginResult?.plugins) setPluginPlan(pluginResult.plugins)
+          else void loadPlugins()
+          if (Array.isArray(pluginResult?.results) && pluginResult.results.length > 0) {
+            setInstallReport(pluginResult.results)
+            const builds = []
+            let failed = false
+            let incompatible = false
+            let restart = false
+            for (const item of pluginResult.results) {
+              if (Array.isArray(item.pendingBuilds)) builds.push(...item.pendingBuilds)
+              if (item.application === 'failed') {
+                failed = true
+                if (item.code === 'incompatible-version') incompatible = true
+              }
+              if (item.application === 'restart-required') restart = true
+            }
+            setPendingBuilds([...new Set(builds)])
+            if (incompatible) setPluginFailure(t('pluginsIncompatible'))
+            else if (failed) setPluginFailure(t('pluginsFailed'))
+            else setPluginNote(t('pluginsInstalled') + (restart ? ' · ' + t('pluginsRestart') : ''))
+          }
+          setMessage(t('syncDone') + ' · ' + parts.join(' · '))
+          await loadKeyState()
         } catch (error) {
           if (error.code === 'conflict') {
             setFailure(t('syncConflict'))
@@ -471,8 +581,19 @@ window.__ModuleLoader__.load({
           }
           else if (error.code === 'secrets') { setFailure(t('syncSecrets')); setSecretConsent(true) }
           else if (error.code === 'local-link') setFailure(t('syncLocalLink'))
+          else if (error.code === 'keys-conflict') {
+            setKeyConflict({
+              direction,
+              keys: Array.isArray(error.details?.keys) ? error.details.keys : [],
+            })
+          }
+          else if (['keys-wrong-passphrase', 'keys-weak-passphrase', 'keys-locked', 'keys-disabled',
+            'unsupported-adapter', 'unsupported-platform'].includes(error.code)) {
+            setKeyFailure(keyErrorMessage(error))
+          }
           else if (error.code === 'not-paired') setFailure(t('notPairedError'))
           else setFailure(t('failed'))
+          if (String(error.code ?? '').startsWith('keys-') || error.code === 'not-paired') void loadKeyState()
         } finally {
           setBusy(false)
         }
@@ -491,96 +612,19 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const keyAction = async (action, passphraseNow = '', conflictPolicy = '') => {
-        setKeyBusy(true); setKeyNote(''); setKeyFailure(''); setKeyConflict(null)
-        try {
-          const body = {}
-          if (passphraseNow !== '') body.passphrase = passphraseNow
-          if (conflictPolicy !== '') body.conflict = conflictPolicy
-          const path = '/plugins/config-sync/keys/' + action
-          const result = await api(path, { method: 'POST', body: JSON.stringify(body) })
-          if (action === 'unlock') {
-            setKeyPassphrase('')
-            setKeyPassphraseConfirm('')
-            setKeyNote(t('keysUnlocked'))
-          } else if (action === 'forget') {
-            setKeyPassphrase('')
-            setKeyPassphraseConfirm('')
-            setKeyNote(t('keysForgotten'))
-          } else {
-            const total = (result.total?.refs ?? 0) + (result.total?.records ?? 0)
-            setKeyNote(t('keysDone') + ' · ' + t('keysChanged') + ' ' + String(result.changed ?? 0)
-              + ' · ' + t('keysTotal') + ' ' + String(total))
-          }
-          await loadKeyState()
-        } catch (error) {
-          if (error.code === 'keys-conflict') {
-            setKeyFailure(t('keysConflict'))
-            setKeyConflict({
-              action,
-              keys: Array.isArray(error.details?.keys) ? error.details.keys : [],
-            })
-          } else if (error.code === 'keys-wrong-passphrase') setKeyFailure(t('keysWrongPassphrase'))
-          else if (error.code === 'keys-weak-passphrase') setKeyFailure(t('keysWeakPassphrase'))
-          else if (error.code === 'keys-locked') setKeyFailure(t('keysLockedError'))
-          else if (error.code === 'keys-disabled') setKeyFailure(t('keysDisabledError'))
-          else if (error.code === 'unsupported-adapter' || error.code === 'unsupported-platform') setKeyFailure(t('keysUnsupported'))
-          else setKeyFailure(t('failed'))
-        } finally {
-          setKeyBusy(false)
-        }
-      }
-
       const forgetKeys = async () => {
         if (!window.confirm(t('keysForgetConfirm'))) return
-        await keyAction('forget')
-      }
-
-      const installPlugins = async (approvedBuilds) => {
-        const missing = pluginPlan?.plan?.missing ?? []
-        const upgradable = pluginPlan?.plan?.upgradable ?? []
-        const enable = pluginPlan?.plan?.enable ?? []
-        const disable = pluginPlan?.plan?.disable ?? []
-        const installable = [...missing, ...upgradable, ...enable, ...disable]
-        if (installable.length === 0) { setPluginFailure(t('pluginsNothing')); return }
-        const detail = [
-          ...missing.map((entry) => entry.name + '  ' + entry.spec + (entry.enabled === false ? '  (' + t('pluginsInstallDisabled') + ')' : '')),
-          ...upgradable.map((entry) => entry.name + '  ' + entry.spec + '  (' + entry.declared + ' → ' + entry.version + ')'),
-          ...enable.map((entry) => entry.name + '  (' + t('pluginsEnable') + ')'),
-          ...disable.map((entry) => entry.name + '  (' + t('pluginsDisable') + ')'),
-        ].join('\n')
-        if (!Array.isArray(approvedBuilds) && !window.confirm(t('pluginsConfirm') + '\n\n' + detail)) return
-        setPluginBusy(true); setPluginNote(''); setPluginFailure(''); setInstallReport(null); setPendingBuilds([])
+        setKeyBusy(true); setKeyNote(''); setKeyFailure(''); setKeyConflict(null)
         try {
-          const body = { names: [...new Set(installable.map((entry) => entry.name))] }
-          if (Array.isArray(approvedBuilds) && approvedBuilds.length > 0) body.approvedBuilds = approvedBuilds
-          const result = await api('/plugins/config-sync/plugins/install', { method: 'POST', body: JSON.stringify(body) })
-          setInstallReport(result.results ?? [])
-          if (result.plugins) setPluginPlan(result.plugins)
-          const builds = []
-          let failed = false
-          let incompatible = false
-          let restart = false
-          for (const item of result.results ?? []) {
-            if (Array.isArray(item.pendingBuilds)) builds.push(...item.pendingBuilds)
-            if (item.application === 'failed') {
-              failed = true
-              if (item.code === 'incompatible-version') incompatible = true
-            }
-            if (item.application === 'restart-required') restart = true
-          }
-          setPendingBuilds([...new Set(builds)])
-          if (incompatible) setPluginFailure(t('pluginsIncompatible'))
-          else if (failed) setPluginFailure(t('pluginsFailed'))
-          else setPluginNote(t('pluginsInstalled') + (restart ? ' · ' + t('pluginsRestart') : ''))
+          await api('/plugins/config-sync/keys/forget', { method: 'POST', body: '{}' })
+          setKeyPassphrase('')
+          setKeyPassphraseConfirm('')
+          setKeyNote(t('keysForgotten'))
+          await loadKeyState()
         } catch (error) {
-          if (error.code === 'installer-unavailable') setPluginFailure(t('pluginsInstallerUnavailable'))
-          else if (error.code === 'updater-unavailable') setPluginFailure(t('pluginsInstallerUnavailable'))
-          else if (error.code === 'selection-unavailable') setPluginFailure(t('pluginsInstallerUnavailable'))
-          else if (error.code === 'nothing-to-install') setPluginFailure(t('pluginsNothing'))
-          else setPluginFailure(t('failed'))
+          setKeyFailure(keyErrorMessage(error))
         } finally {
-          setPluginBusy(false)
+          setKeyBusy(false)
         }
       }
 
@@ -590,12 +634,6 @@ window.__ModuleLoader__.load({
       const disablePlugins = pluginPlan?.plan?.disable ?? []
       const driftOnly = (pluginPlan?.plan?.drifted ?? []).filter((entry) => !upgradablePlugins.some((item) => item.name === entry.name))
       const incompatibleReport = (installReport ?? []).filter((item) => item.code === 'incompatible-version')
-      const keysEnabled = value.syncKeys === true
-      const needsPassphraseConfirm = keyState?.remote?.present !== true
-      const passphraseReady = Array.from(keyPassphrase).length >= 12
-        && (!needsPassphraseConfirm || keyPassphraseConfirm === keyPassphrase)
-      const localKeys = (keyState?.local?.refs ?? 0) + (keyState?.local?.records ?? 0)
-      const remoteKeys = (keyState?.remote?.refs ?? 0) + (keyState?.remote?.records ?? 0)
 
       const reportLine = (item) => {
         if (item.code === 'incompatible-version' && Array.isArray(item.incompatible) && item.incompatible.length > 0) {
@@ -687,6 +725,97 @@ window.__ModuleLoader__.load({
             h('span', { style: styles.hint }, ' ' + t('syncKeysHint')),
           ),
         ),
+        syncKeys
+          ? h('div', { style: styles.panel },
+            h('div', { style: styles.row },
+              h('strong', { style: styles.label }, t('keysTitle')),
+              keyLoading && keyState === null
+                ? h('span', { style: styles.muted }, t('stateLoading'))
+                : keyStateFailed
+                  ? h('span', { style: styles.bad }, t('keysStateFailed'))
+                  : keyState?.unlocked === true
+                    ? h('span', { style: styles.ok }, t('keysUnlocked'))
+                    : h('span', { style: styles.muted }, t('keysLocked')),
+            ),
+            keyStateFailed
+              ? h('div', { style: styles.row },
+                h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => loadKeyState() }, t('retry')))
+              : null,
+            keyState?.supported === false
+              ? h('p', { style: styles.hint }, t('keysUnsupported'))
+              : null,
+            keyState?.remoteError?.code === 'keys-wrong-passphrase' || keyState?.remoteError?.code === 'keys-corrupt'
+              ? h('p', { style: styles.bad, role: 'alert' }, t('keysMismatch'))
+              : keyState?.remoteError
+                ? h('p', { style: styles.hint }, t('keysRemoteUnavailable'))
+                : null,
+            keyState && keyState.supported !== false
+              ? h('div', { style: styles.row },
+                h('span', { style: styles.muted }, t('keysLocal') + ': ' + String(localKeys)),
+                h('span', { style: styles.muted }, t('keysRemote') + ': '
+                  + (keyState.remote?.present === true
+                    ? (keyState.remote?.refs === undefined ? t('keysRemotePresent') : String(remoteKeys))
+                    : keyState.remote === null || keyState.remote === undefined
+                      ? '—'
+                      : t('keysNoRemote'))),
+              )
+              : null,
+            h('p', { style: styles.hint }, t('keysHint')),
+            keyState?.unlocked !== true
+              ? h('p', { style: styles.hint }, t('keysNotConfigured'))
+              : h('p', { style: styles.hint }, t('keysPassphraseUnlockedHint')),
+            keyState?.supported === false
+              ? null
+              : h('div', { style: styles.row },
+                h('input', {
+                  style: { ...styles.input, flex: '1 1 220px' },
+                  type: 'password',
+                  value: keyPassphrase,
+                  placeholder: keyState?.unlocked === true ? t('keysPassphraseKeep') : t('keysPassphrase'),
+                  autoComplete: 'new-password',
+                  spellCheck: false,
+                  disabled: keyBusy || busy,
+                  onChange: (event) => {
+                    setKeyPassphrase(event.target.value)
+                    setKeyPassphraseConfirm('')
+                    setKeyNote('')
+                    setKeyFailure('')
+                  },
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                      event.preventDefault()
+                      if (!busy && passphraseReady) void save()
+                    }
+                  },
+                }),
+                needsPassphraseConfirm
+                  ? h('input', {
+                    style: { ...styles.input, flex: '1 1 220px' },
+                    type: 'password',
+                    value: keyPassphraseConfirm,
+                    placeholder: t('keysPassphraseConfirm'),
+                    autoComplete: 'new-password',
+                    spellCheck: false,
+                    disabled: keyBusy || busy,
+                    onChange: (event) => { setKeyPassphraseConfirm(event.target.value); setKeyNote(''); setKeyFailure('') },
+                  })
+                  : null,
+              ),
+            keyState?.unlocked !== true && keyPassphrase !== '' && Array.from(keyPassphrase).length < 12
+              ? h('p', { style: styles.bad }, t('keysWeakPassphrase'))
+              : null,
+            needsPassphraseConfirm && keyPassphraseConfirm !== '' && keyPassphraseConfirm !== keyPassphrase
+              ? h('p', { style: styles.bad }, t('keysPassphraseMismatch'))
+              : null,
+            keyState?.unlocked === true
+              ? h('div', { style: styles.row },
+                h('button', { type: 'button', style: styles.button, disabled: keyBusy || busy, onClick: forgetKeys },
+                  t('keysForget')))
+              : null,
+            keyNote !== '' ? h('p', { style: styles.ok, role: 'status' }, keyNote) : null,
+            keyFailure !== '' ? h('p', { style: styles.bad, role: 'alert' }, keyFailure) : null,
+          )
+          : null,
         h('div', { style: styles.row },
           h('button', { type: 'button', style: styles.primary, disabled, onClick: save },
             busy ? t('saving') : t('save')),
@@ -696,130 +825,6 @@ window.__ModuleLoader__.load({
         ),
         message !== '' ? h('p', { style: styles.ok, role: 'status' }, message) : null,
         failure !== '' ? h('p', { style: styles.bad, role: 'alert' }, failure) : null,
-        keysEnabled && paired
-          ? h('div', { style: styles.panel },
-            h('div', { style: styles.row },
-              h('strong', { style: styles.label }, t('keysTitle')),
-              keyState?.unlocked === true
-                ? h('span', { style: styles.ok }, t('keysUnlocked'))
-                : h('span', { style: styles.muted }, t('keysLocked')),
-            ),
-            h('p', { style: styles.hint }, t('keysHint')),
-            keyState?.supported === false
-              ? h('p', { style: styles.hint }, t('keysUnsupported'))
-              : keyState?.enabled === false
-                ? h('p', { style: styles.bad }, t('keysDisabledError'))
-                : keyState === null
-                  ? h('p', { style: styles.hint }, t('stateLoading'))
-                  : h('div', { style: styles.section },
-                    h('div', { style: styles.row },
-                      h('span', { style: styles.muted }, t('keysLocal') + ': ' + String(localKeys)),
-                      h('span', { style: styles.muted }, t('keysRemote') + ': '
-                        + (keyState.remote?.present === true
-                          ? (keyState.remote?.refs === undefined ? t('keysRemotePresent') : String(remoteKeys))
-                          : t('keysNoRemote'))),
-                    ),
-                    keyState.unlocked !== true
-                      ? h('div', { style: styles.row },
-                        h('input', {
-                          style: { ...styles.input, flex: '1 1 220px' },
-                          type: 'password',
-                          value: keyPassphrase,
-                          placeholder: t('keysPassphrase'),
-                          autoComplete: 'new-password',
-                          spellCheck: false,
-                          disabled: keyBusy || busy,
-                          onChange: (event) => {
-                            setKeyPassphrase(event.target.value)
-                            setKeyPassphraseConfirm('')
-                            setKeyNote('')
-                            setKeyFailure('')
-                          },
-                          onKeyDown: (event) => {
-                            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                              event.preventDefault()
-                              if (passphraseReady) void keyAction('unlock', keyPassphrase)
-                            }
-                          },
-                        }),
-                        needsPassphraseConfirm
-                          ? h('input', {
-                            style: { ...styles.input, flex: '1 1 220px' },
-                            type: 'password',
-                            value: keyPassphraseConfirm,
-                            placeholder: t('keysPassphraseConfirm'),
-                            autoComplete: 'new-password',
-                            spellCheck: false,
-                            disabled: keyBusy || busy,
-                            onChange: (event) => { setKeyPassphraseConfirm(event.target.value); setKeyNote(''); setKeyFailure('') },
-                            onKeyDown: (event) => {
-                              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                                event.preventDefault()
-                                if (passphraseReady) void keyAction('unlock', keyPassphrase)
-                              }
-                            },
-                          })
-                          : null,
-                        h('button', {
-                          type: 'button',
-                          style: styles.primary,
-                          disabled: keyBusy || busy || !passphraseReady,
-                          onClick: () => keyAction('unlock', keyPassphrase),
-                        }, keyBusy ? t('keysUnlocking') : t('keysUnlock')),
-                      )
-                      : h('div', { style: styles.row },
-                        h('button', {
-                          type: 'button',
-                          style: styles.button,
-                          disabled: keyBusy || busy,
-                          onClick: () => keyAction('push'),
-                        }, t('keysPush')),
-                        h('button', {
-                          type: 'button',
-                          style: styles.button,
-                          disabled: keyBusy || busy,
-                          onClick: () => keyAction('pull'),
-                        }, t('keysPull')),
-                        h('button', {
-                          type: 'button',
-                          style: styles.button,
-                          disabled: keyBusy || busy,
-                          onClick: forgetKeys,
-                        }, t('keysForget')),
-                      ),
-                  ),
-            keyState?.unlocked !== true && needsPassphraseConfirm && keyPassphraseConfirm !== ''
-              && keyPassphraseConfirm !== keyPassphrase
-              ? h('p', { style: styles.bad }, t('keysPassphraseMismatch'))
-              : null,
-            keyNote !== '' ? h('p', { style: styles.ok, role: 'status' }, keyNote) : null,
-            keyFailure !== '' ? h('p', { style: styles.bad, role: 'alert' }, keyFailure) : null,
-            keyConflict
-              ? h('div', { style: styles.section },
-                keyConflict.keys.length > 0
-                  ? h('ul', { style: styles.list }, keyConflict.keys.slice(0, 20).map((name) => h('li', { key: name }, name)))
-                  : null,
-                keyConflict.keys.length > 20
-                  ? h('p', { style: styles.hint }, t('keysConflictMore') + ' ' + String(keyConflict.keys.length - 20))
-                  : null,
-                h('div', { style: styles.row },
-                  h('button', {
-                    type: 'button',
-                    style: styles.button,
-                    disabled: keyBusy || busy,
-                    onClick: () => keyAction(keyConflict.action, '', 'prefer-local'),
-                  }, t('keysUseLocal')),
-                  h('button', {
-                    type: 'button',
-                    style: styles.button,
-                    disabled: keyBusy || busy,
-                    onClick: () => keyAction(keyConflict.action, '', 'prefer-remote'),
-                  }, t('keysUseRemote')),
-                ),
-              )
-              : null,
-          )
-          : null,
         conflict
           ? h('div', { style: styles.panel },
             h('strong', { style: styles.label }, t('conflictTitle')),
@@ -831,16 +836,42 @@ window.__ModuleLoader__.load({
               ? h('p', { style: styles.hint }, t('conflictMore') + ' ' + (conflict.paths.length - 20))
               : null,
             h('div', { style: styles.row },
-              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, false, 'keep-both') }, t('conflictKeepBoth')),
-              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, false, 'prefer-local') }, t('conflictPreferLocal')),
-              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, false, 'prefer-remote') }, t('conflictPreferRemote')),
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, { conflictPolicy: 'keep-both' }) }, t('conflictKeepBoth')),
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, { conflictPolicy: 'prefer-local' }) }, t('conflictPreferLocal')),
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, { conflictPolicy: 'prefer-remote' }) }, t('conflictPreferRemote')),
               h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => setConflict(null) }, t('conflictCancel')),
+            ),
+          )
+          : null,
+        keyConflict
+          ? h('div', { style: styles.panel },
+            h('strong', { style: styles.label }, t('keysTitle')),
+            h('p', { style: styles.hint }, t('keysConflict')),
+            keyConflict.keys.length > 0
+              ? h('ul', { style: styles.list }, keyConflict.keys.slice(0, 20).map((name) => h('li', { key: name }, name)))
+              : null,
+            keyConflict.keys.length > 20
+              ? h('p', { style: styles.hint }, t('keysConflictMore') + ' ' + String(keyConflict.keys.length - 20))
+              : null,
+            h('div', { style: styles.row },
+              h('button', {
+                type: 'button',
+                style: styles.button,
+                disabled: busy || keyBusy,
+                onClick: () => sync(keyConflict.direction, { conflictPolicy: 'prefer-local' }),
+              }, t('keysUseLocal')),
+              h('button', {
+                type: 'button',
+                style: styles.button,
+                disabled: busy || keyBusy,
+                onClick: () => sync(keyConflict.direction, { conflictPolicy: 'prefer-remote' }),
+              }, t('keysUseRemote')),
             ),
           )
           : null,
         secretConsent
           ? h('div', { style: styles.row },
-            h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync('push', true) },
+            h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync('push', { allowSecrets: true }) },
               busy ? t('syncing') : t('forceUpload')),
             h('span', { style: styles.hint }, t('forceUploadHint')),
           )
@@ -855,6 +886,7 @@ window.__ModuleLoader__.load({
           ? h('div', { style: styles.panel },
             h('strong', { style: styles.label }, t('pluginsTitle')),
             h('p', { style: styles.hint }, t('pluginsHint')),
+            h('p', { style: styles.hint }, t('pluginsIncludedHint')),
             h('p', { style: styles.hint }, t('pluginsLocalLinkRule')),
             pluginPlan.manifest?.present === false
               ? h('p', { style: styles.hint }, t('pluginsNoManifest'))
@@ -889,8 +921,7 @@ window.__ModuleLoader__.load({
                       : null)
                   : null,
                 pluginPlan.installer
-                  ? h('button', { type: 'button', style: styles.primary, disabled: busy || pluginBusy, onClick: () => installPlugins() },
-                    pluginBusy ? t('pluginsInstalling') : t('pluginsApply'))
+                  ? null
                   : h('p', { style: styles.hint }, t('pluginsInstallerUnavailable')),
               )
               : (pluginPlan.manifest?.present === true && (pluginPlan.plan?.wanted?.length ?? 0) > 0 && driftOnly.length === 0 && (pluginPlan.localLinks?.length ?? 0) === 0
@@ -910,7 +941,12 @@ window.__ModuleLoader__.load({
             pendingBuilds.length > 0
               ? h('div', { style: styles.section },
                 h('p', { style: styles.bad }, t('pluginsBuildBlocked') + ' ' + pendingBuilds.join(', ')),
-                h('button', { type: 'button', style: styles.button, disabled: busy || pluginBusy, onClick: () => installPlugins(pendingBuilds) },
+                h('button', {
+                  type: 'button',
+                  style: styles.button,
+                  disabled: busy || pluginBusy,
+                  onClick: () => sync(lastDirection, { approvedBuilds: pendingBuilds }),
+                },
                   t('pluginsApproveBuilds')),
               )
               : null,

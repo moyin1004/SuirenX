@@ -59,10 +59,14 @@ space as an opaque tenant, and keeps the protocol independent of DSH.
 ## Configure
 
 In DSH, open **Plugins -> 配置同步 -> 配置**, enter the **服务器地址** and
-**空间**, and press **保存**. The two fields are volatile settings, so the
+**空间**, then press **保存**. The two fields are volatile settings, so the
 change takes effect immediately without restarting the plugin. The same page
 shows whether this machine is paired and lets you paste a one-time pairing code
-or unpair.
+or unpair. **Sync API keys** and its **sync passphrase** are part of this same
+configuration area: enter the passphrase and press **保存** to unlock the local
+key-sync material. Pull and push on this page are one unified action: they move
+the configuration files, transfer API keys when a passphrase is configured, and
+apply `plugins.json` to this machine.
 
 The row can also be pre-seeded in [cordis.patch.yml](cordis.patch.yml):
 
@@ -83,7 +87,7 @@ The row can also be pre-seeded in [cordis.patch.yml](cordis.patch.yml):
 | `conflict` | `abort` | `abort`, `keep-both`, `prefer-local` or `prefer-remote`. |
 | `timeoutMs` | `15000` | Per-request deadline. |
 | `allowSecrets` | `false` | Upload files that look like they contain a literal secret. |
-| `syncKeys` | `false` | Enable the separate end-to-end encrypted DSH API-key sync panel and actions. |
+| `syncKeys` | `false` | Enable end-to-end encrypted DSH API-key sync. Keys join pull/push only when a sync passphrase is configured (or unlock material already exists). |
 
 ### What the DSH adapter syncs
 
@@ -101,10 +105,11 @@ an absolute path from one machine is meaningless (or dangerous) on another.
 
 ### Sync API keys (opt-in, end-to-end encrypted)
 
-API-key sync is off by default and applies to the DSH adapter. It runs only from
-its own panel, `config_sync` actions or CLI commands; ordinary config push/pull
-and schedules never include keys. Enable **Sync API keys** in the configuration
-page and save.
+API-key sync is off by default and applies to the DSH adapter. Enable **Sync API
+keys** and set the **sync passphrase** in the configuration area, then save.
+Pull, push and scheduled runs include keys only when `syncKeys` is enabled and
+this machine is unlocked or a passphrase is supplied to that run. Without a
+configured passphrase, keys are skipped and the rest of the sync still runs.
 
 - **What is included:** stored DSH `refs` (named API keys) and credential records
   with `kind: api-key`, including model-provider records such as
@@ -118,12 +123,15 @@ page and save.
   The derived unlock material stays only in
   `~/.config/config-sync/key-material.json` (mode `0600`), never in configuration
   and never in the sync tree. The passphrase itself is not stored.
-- **First use and another machine:** in the API key sync panel enter a passphrase
-  and press **Unlock**. On the first machine this sets the passphrase for the new
-  bundle; press **Upload and merge keys**. On another machine paired to the same
-  space, enter the same passphrase and press **Pull keys**. On first setup the
-  plugin asks for the passphrase twice. A wrong passphrase for an existing
-  bundle is refused before anything is written.
+- **First use and another machine:** enter the passphrase in the configuration
+  area and press **保存**. On the first machine this sets the passphrase for the
+  new bundle; pull or push uploads it. On another machine paired to the same
+  space, enter the same passphrase, save, then pull. On first setup the plugin
+  asks for the passphrase twice. A wrong passphrase for an existing bundle is
+  refused before anything is written. If this machine's saved unlock material no
+  longer matches the server bundle (for example after another machine changed
+  the passphrase), the page reports that instead of staying on a loading state;
+  enter the current passphrase and save to replace the stale material.
 - **Merge and conflicts:** changes are merged three ways per entry using only
   hashes of the last exchanged values, so local state does not hold a second
   plaintext copy. Independent adds, updates and deletions combine; a conflict
@@ -137,17 +145,18 @@ page and save.
   `~/.config/config-sync/backups/keys/<space>-<server>/<timestamp>/`. Normal
   config sync treats `.config-sync/keys.json` as passthrough in both directions,
   so it never overwrites or applies the ciphertext as a profile file.
-- **Limits:** key sync is separate from scheduled synchronization. There is no
-  passphrase rotation in this version; forgetting the passphrase makes the
-  server ciphertext unrecoverable, although the local DSH keys remain readable.
-  Use a fresh space or reset through your DSH credential store if the passphrase
-  is lost.
+- **Limits:** there is no passphrase rotation in this version; forgetting the
+  passphrase makes the server ciphertext unrecoverable, although the local DSH
+  keys remain readable. Use a fresh space or reset through your DSH credential
+  store if the passphrase is lost.
 
-Installation stays explicit: a pull never installs anything, and a synced
-manifest is still just data until you press the install button. Because
-`cordis.patch.yml` rows name bundles that must exist locally, machines with very
-different bundle sets can also use different spaces, such as
-`dsh/desktop-<host>`.
+Pull and push apply the synced plugin manifest on this machine: missing plugins
+are installed, plain upgrades are applied, and declared `enabled` selection
+changes are made. Package install scripts may therefore run during a sync; if
+the package manager requires explicit build-script approval, the page pauses and
+offers **Allow and retry**. Because `cordis.patch.yml` rows name bundles that
+must exist locally, machines with very different bundle sets can also use
+different spaces, such as `dsh/desktop-<host>`.
 
 ### Install missing plugins and manage selection
 
@@ -208,8 +217,8 @@ machine will treat the entry as a missing plugin.
 The plugin page compares the manifest with this profile's `package.json` and
 lists the entries that are missing, any entry whose pinned version is a plain
 upgrade over the declared one, and any explicit selection change.
-**Install / upgrade / apply selection** runs the Host plugin manager for exactly
-those entries, after a confirmation that names every change. Missing packages
+Pull and push apply exactly those entries through the Host plugin manager as
+part of the unified sync. Missing packages
 use `installBundle` (with `enabled: false` when the entry is switched off);
 third-party upgrades use `updateBundle`, which checks the registry version and
 the running DSH, then removes and reinstalls with rollback. Official bundles
@@ -218,7 +227,7 @@ are replaced the way the Plugins page does: `removeBundle`, then `installBundle`
 of the manifest's exact version, with the previous version restored when the
 installation fails. Selection changes use `setBundleEnabled`. A package whose
 install scripts need approval pauses and
-asks again; the result then says whether a restart is required. This is the same
+asks again with **Allow and retry**; the result then says whether a restart is required. This is the same
 manager and the same profile a plugin-source install uses, so the plugin remains
 a normal profile dependency the plugin page can still update or remove. A
 version below the declared pin, or a non-exact declaration such as a range, is
@@ -237,15 +246,15 @@ A new machine is restored in this order; the sync plugin cannot install itself.
    exist and the manifest's versionless entries resolve.
 2. Install `@suirenx/dsh-config-sync` on the new machine with the Git install
    above and pair it.
-3. Pull: `cordis.patch.yml` and `plugins.json` arrive.
-4. On the plugin page press **Install / upgrade / apply selection**. It installs
-   the pinned packages (switched-off ones included, and they stay unselected),
-   enables the declared bundles, and disables the ones the manifest turns off.
-5. Restart DSH so the patch rows and the new bundles load, then sign in to the
+3. On the plugin page press **Pull now**: `cordis.patch.yml` and `plugins.json`
+   arrive and the manifest is applied. It installs the pinned packages
+   (switched-off ones included, and they stay unselected), enables the declared
+   bundles, and disables the ones the manifest turns off.
+4. Restart DSH so the patch rows and the new bundles load, then sign in to the
    account providers again: the DeepSeek account and Notion OAuth both keep
    their grant on the machine, not in the synced files.
-6. If API-key sync is enabled, open its panel on the new machine, enter the same
-   sync passphrase and press **Pull keys**. This restores stored refs and
+5. If API-key sync is enabled, enter the same sync passphrase in the
+   configuration area and save, then pull. This restores stored refs and
    `api-key` records; OAuth sign-ins still stay per-machine and may need to be
    repeated.
 
@@ -315,10 +324,15 @@ parameter, because tool arguments are recorded in the session log.
 - `keys_forget` forgets only this machine's local unlock material.
 
 The plugin's detail page also exposes **Pull now** and **Push now**, plus a
-schedule of off / every minute / every hour / every day. A scheduled run uses
-the same bidirectional push merge as **Push now**; it is skipped while another
-sync is running and logs failures without interrupting DSH. The schedule is a
-volatile setting, so changing it takes effect without a restart.
+schedule of off / every minute / every hour / every day. These page actions are
+the unified sync described above: configuration files, API keys (only when a
+passphrase is configured), and applying the plugin manifest. A scheduled run
+uses the same bidirectional push merge as **Push now**; it is skipped while
+another sync is running and logs failures without interrupting DSH. The schedule
+is a volatile setting, so changing it takes effect without a restart. The tool
+actions and CLI commands remain granular: `pull` / `push` move configuration
+files only, `plugins` compares the manifest, and `keys_push` / `keys_pull` move
+encrypted API keys.
 
 If a push reports suspected plaintext secrets, the default is to refuse before
 anything is uploaded. Prefer replacing the value with a `${var:NAME}` placeholder

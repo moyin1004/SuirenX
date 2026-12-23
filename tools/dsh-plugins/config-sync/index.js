@@ -24,6 +24,7 @@ import { applyPlugins, captureManifest, localLinkEntries, planPlugins, readManif
 import { createSync } from "./lib/sync.js"
 import { buildTool } from "./lib/tool.js"
 import { createKeySync, defaultCredentialsPath } from "./lib/keys.js"
+import { runUnifiedSync } from "./lib/unified.js"
 
 export const name = "config-sync"
 export const inject = ["tools"]
@@ -258,6 +259,35 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  /** Apply the plugin manifest locally; used by unified sync and build approval. */
+  async function applyLocalPlugins(approvedBuilds) {
+    const manager = installer()
+    if (manager === undefined) return { skipped: true, reason: "installer-unavailable" }
+    if (adapter.id !== "dsh") return { skipped: true, reason: "unsupported-adapter" }
+    const before = await localPlugins()
+    if (before.error !== undefined) return { skipped: true, reason: "invalid-manifest", plugins: before }
+    if (before.manifest?.present !== true) return { skipped: true, reason: "no-manifest", plugins: before }
+    const plan = before.plan ?? {}
+    const missing = plan.missing ?? []
+    const upgradable = plan.upgradable ?? []
+    const enable = plan.enable ?? []
+    const disable = plan.disable ?? []
+    if (missing.length + upgradable.length + enable.length + disable.length === 0) {
+      return { skipped: true, reason: "nothing-to-apply", results: [], plugins: before }
+    }
+    const results = await applyPlugins({
+      manager,
+      missing,
+      upgradable,
+      enable,
+      disable,
+      ...(Array.isArray(approvedBuilds) && approvedBuilds.length > 0
+        ? { approvedBuilds: approvedBuilds.map(String) }
+        : {}),
+    })
+    return { skipped: false, results, plugins: await localPlugins() }
+  }
+
   async function pairWithCode(input) {
     const code = String(input ?? "").trim()
     if (code === "") throw new SyncError("missing-code", "a pairing code is required")
@@ -347,6 +377,121 @@ export function apply(ctx, config = {}) {
     if (String(passphrase) !== "") await keys.unlock(String(passphrase))
     if (action === "push") return await keys.push({ policy: conflictPolicy })
     return await keys.pull({ policy: conflictPolicy })
+  }
+
+  /** True when this machine already holds valid derived unlock material. */
+  async function keySyncIsUnlocked() {
+    if (adapter.id !== "dsh") return false
+    const raw = serverUrlOf()
+    if (raw === "") return false
+    const base = normalizeServerUrl(raw)
+    const keys = createKeySync({
+      serverUrl: base.url,
+      space: spaceOf(),
+      device,
+      dir,
+      credentials,
+      credentialsPath,
+    })
+    return await keys.isUnlocked()
+  }
+
+  /**
+   * Local key state is always reported. Remote counts are best effort, so a
+   * stale passphrase or an unreachable server can never leave the page stuck
+   * loading; the error is returned alongside the local state instead.
+   */
+  async function keyState() {
+    if (adapter.id !== "dsh") {
+      return { supported: false, enabled: false, unlocked: false, local: { refs: 0, records: 0 }, remote: null }
+    }
+    const enabled = syncKeysEnabled()
+    let local = { unlocked: false, local: { refs: 0, records: 0 } }
+    const raw = serverUrlOf()
+    if (raw !== "") {
+      try {
+        const base = normalizeServerUrl(raw)
+        const keys = createKeySync({
+          serverUrl: base.url,
+          space: spaceOf(),
+          device,
+          dir,
+          credentials,
+          credentialsPath,
+        })
+        local = await keys.localStatus()
+      } catch (error) {
+        return {
+          supported: true,
+          enabled,
+          unlocked: false,
+          local: { refs: 0, records: 0 },
+          remote: null,
+          adapter: adapter.id,
+          remoteError: { code: error?.code ?? "failed", message: String(error?.message ?? error) },
+        }
+      }
+    }
+    const baseState = {
+      supported: true,
+      enabled,
+      unlocked: local.unlocked === true,
+      local: local.local,
+      adapter: adapter.id,
+      remote: null,
+      remoteError: null,
+    }
+    if (!enabled) return baseState
+    try {
+      const client = await connect()
+      const full = await keySyncFor(client).status()
+      return {
+        ...baseState,
+        ...full,
+        adapter: adapter.id,
+        remote: full.remote ?? null,
+        remoteError: full.remoteError ?? null,
+      }
+    } catch (error) {
+      const code = error?.code ?? "failed"
+      if (code === "not-configured" || code === "not-paired") return baseState
+      return { ...baseState, remoteError: { code, message: String(error?.message ?? error) } }
+    }
+  }
+
+  /**
+   * Config files, API keys (only when a passphrase or unlock material is
+   * configured) and the plugin manifest all move together in one run.
+   */
+  async function runCombined(direction, options = {}) {
+    const keys = adapter.id === "dsh"
+      ? {
+        async state() {
+          return { enabled: syncKeysEnabled(), unlocked: await keySyncIsUnlocked() }
+        },
+        async sync({ direction: runDirection, passphrase, conflictPolicy }) {
+          const result = await runKeys(runDirection, { passphrase, conflictPolicy })
+          return { ...result, adapter: adapter.id }
+        },
+      }
+      : undefined
+    const plugins = adapter.id === "dsh"
+      ? { sync: async ({ approvedBuilds }) => await applyLocalPlugins(approvedBuilds) }
+      : undefined
+    return await runUnifiedSync({
+      direction,
+      allowSecrets: options.allowSecrets === true,
+      conflictPolicy: options.conflictPolicy,
+      approvedBuilds: options.approvedBuilds,
+      passphrase: typeof options.passphrase === "string" ? options.passphrase : "",
+      files: {
+        async sync({ direction: runDirection, allowSecrets, conflictPolicy }) {
+          return await runSync(runDirection, allowSecrets === true, conflictPolicy)
+        },
+      },
+      keys,
+      plugins,
+    })
   }
 
   async function pairingState() {
@@ -510,7 +655,16 @@ export function apply(ctx, config = {}) {
           try {
             const body = await readJSON(request)
             const direction = body.direction === "pull" ? "pull" : "push"
-            jsonResponse(response, 200, await runSync(direction, body.allowSecrets === true, body.conflict))
+            const passphrase = typeof body.passphrase === "string" ? body.passphrase : ""
+            const approvedBuilds = Array.isArray(body.approvedBuilds)
+              ? body.approvedBuilds.map(String)
+              : undefined
+            jsonResponse(response, 200, await runCombined(direction, {
+              allowSecrets: body.allowSecrets === true,
+              conflictPolicy: typeof body.conflict === "string" ? body.conflict : undefined,
+              approvedBuilds,
+              passphrase,
+            }))
           } catch (error) {
             jsonResponse(response, routeStatus(error), {
               error: String(error?.message ?? error),
@@ -626,15 +780,7 @@ export function apply(ctx, config = {}) {
         auth: "required",
         handler: async (_request, response) => {
           try {
-            if (adapter.id !== "dsh") {
-              jsonResponse(response, 200, { supported: false, enabled: false, unlocked: false })
-              return
-            }
-            if (!syncKeysEnabled()) {
-              jsonResponse(response, 200, { supported: true, enabled: false, unlocked: false })
-              return
-            }
-            jsonResponse(response, 200, await runKeys("status"))
+            jsonResponse(response, 200, await keyState())
           } catch (error) {
             jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
           }
@@ -744,7 +890,7 @@ export function apply(ctx, config = {}) {
         running = true
         lastRun = Date.now()
         try {
-          const result = await runSync("push")
+          const result = await runCombined("push")
           logger?.info?.("config-sync: scheduled sync completed", result)
         } catch (error) {
           logger?.warn?.("config-sync: scheduled sync failed", error)
