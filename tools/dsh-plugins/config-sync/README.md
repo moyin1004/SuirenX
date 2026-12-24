@@ -387,19 +387,22 @@ local unlock material, or unlock first when that environment variable is set.
   and from a dedicated left-sidebar panel; a headless or ACP profile still uses
   the CLI or the `config_sync` tool.
 - The iTerm2 adapter needs macOS and `plutil`.
-- Pull never installs or changes a selection: the button only applies entries
-  that `plugins.json` declares and this profile is missing, upgrades an exact
-  version below the declared pin, or applies an explicit `enabled`. It never
-  downgrades; a version above the pin is left alone and reported as drift.
-  Installing runs package scripts, so a manifest from the server still needs
-  that click on every machine.
+- The plugin page's Pull now / Push now apply entries that `plugins.json`
+  declares: install missing packages, upgrade an exact version below the
+  declared pin, and apply an explicit `enabled`. They never downgrade; a
+  version above the pin is left alone and reported as drift. Installing runs
+  package scripts, so the page pauses for build-script approval and retries
+  only after Allow and retry. An unresolved file/key conflict or a refused
+  plaintext secret stops the run before the manifest step.
 - The plugin is installed and verified in a desktop profile: the tool is
   registered, the plugin page renders its icon/detail document and row
   configuration, and both the pairing route and the authorization flow methods
   committed a grant against a real server.
 - `node_modules`, sessions, caches, `.env`, OAuth grants and device credentials
-  are never transferred; API keys move only through the separate, explicit,
-  encrypted key-sync path. Key sync is manual and not part of scheduled runs.
+  are never transferred. API keys move only through the encrypted key-sync
+  path, which joins the plugin page's unified Pull now / Push now and scheduled
+  sync when `syncKeys` is enabled and a sync passphrase or existing unlock
+  material is available.
 - The manifest proves an entry is installed, not that it is working. Selection
   is managed only when `enabled` is present; without it, enabling stays in the
   plugin page or `plugin_manager`, and every pinned entry is still installed.
