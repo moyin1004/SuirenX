@@ -993,4 +993,4 @@ Android/iOS 首页资产集合统一为未归档且服役中；资产页在当�
 
 ## 2026-12-27：配置同步插件深色模式主按钮修复
 
-DSH 深色主题的 `--dsw-alias-brand-primary` 是浅色填充，但插件主按钮把文字色硬编码为 `#fff`，导致保存、立即推送、配对等主按钮呈现白底白字。插件版本升至 0.9.1：主按钮边框与背景改用官方按钮 token `--dsw-alias-button-primary-fill`，文字改用随主题反转的 `--dsw-alias-label-primary-foreground`；浅色模式保持白字深底，深色模式改为深字浅底。客户端样式回归测试禁止硬编码十六进制/RGB/HSL 颜色，并锁定主按钮语义 token；66 项插件测试通过。本轮只修复仓库内插件源码，未替换 desktop profile 中按 Git 提交安装的 0.9.0，视觉复验和插件市场索引重钉待在默认分支合并后完成。
+DSH 深色主题的 `--dsw-alias-brand-primary` 是浅色填充，但插件主按钮把文字色硬编码为 `#fff`，导致保存、立即推送、配对等主按钮呈现白底白字。插件版本升至 0.9.1：主按钮边框与背景改用官方按钮 token `--dsw-alias-button-primary-fill`，文字改用随主题反转的 `--dsw-alias-label-primary-foreground`；浅色模式保持白字深底，深色模式改为深字浅底。客户端样式回归测试禁止硬编码十六进制/RGB/HSL 颜色，并锁定主按钮语义 token；66 项插件测试通过。修复提交 `ae36921fdd2d8d7bb51a4b756bab1462c53b6839` 已推送 `origin/main`，插件市场索引已重钉到 0.9.1。desktop profile 中按旧提交安装的 0.9.0 尚未替换，真实页面浅/深色视觉与交互态复验待重新安装后完成。
