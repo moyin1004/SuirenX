@@ -1,6 +1,6 @@
 # 文档导航
 
-当前正式版本为 **[v0.1.4](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.4)**，已发布三端中英文支持并完成配套服务端部署。范围见 [版本规划](prd/roadmap.md)，执行证据见 [发布记录](history/roadmap-execution.md#v014-正式发布与配套部署)，验证边界见 [TODO](TODO.md)。Android 提醒及既有实体设备/后台可靠性补验继续追踪。
+当前正式版本为 **[v0.1.5](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.5)**，包含首页与分组统计调整、工具使用方式，以及通用配置同步 `/v2`、超管管理页和 DSH 配置同步插件（含加密 API 密钥同步）。范围见 [版本规划](prd/roadmap.md)，执行证据见 [发布记录](history/roadmap-execution.md#2026-12-14v015-正式发布)，验证边界见 [TODO](TODO.md)。英文 README 见 [README.en.md](../README.en.md)。Android 提醒及既有实体设备/后台可靠性补验继续追踪。
 
 ## 当前工作与技术规则
 

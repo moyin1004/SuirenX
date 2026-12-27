@@ -1,8 +1,12 @@
 # SuirenX
 
+简体中文 | [English](README.en.md)
+
 SuirenX（燧人）是一个个人工具箱项目。第一版个人资产管理开始：记录设备和物品、查看服役状态、计算持有天数与日均成本。
 
-最新发布 [v0.1.4](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.4)（源码与 Android 正式签名 APK），此前版本见 [v0.1.3](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.3) 和 [v0.1.2](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.2)。Android 使用本地 Room 保存资产与用品，支持离线使用和 JSON 备份恢复；Go/Hertz 服务提供账号与可选增量同步。v0.1.4 为 Android、iOS/iPadOS 与 Web 增加简体中文和英文，支持设备/浏览器独立语言偏好，并改善辅助字号布局与错误提示。正式发布、保留数据升级和配套服务端部署记录见 [执行记录](docs/history/roadmap-execution.md#v014-正式发布与配套部署)，剩余验收和到期提醒见 [当前待办](docs/TODO.md)。
+最新发布 [v0.1.5](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.5)（源码与 Android 正式签名 APK），此前版本见 [v0.1.4](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.4)、[v0.1.3](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.3) 和 [v0.1.2](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.2)。Android 使用本地 Room 保存资产与用品，支持离线使用和 JSON 备份恢复；iOS/iPadOS 使用 SwiftUI 与本地 SQLite；Go/Hertz 服务提供账号、可选增量同步、通用配置同步 `/v2` 与超管 Web 管理。
+
+v0.1.5 让首页只统计服役中且未归档的资产，资产页按当前分组（叠加标签与搜索）汇总金额、数量和日均成本，并在设置中提供按工具的「首页展示 / 仅工具页 / 停用」使用方式；同时加入 DSH 配置同步插件与服务端 `/v2` 协议（可选端到端加密 API 密钥同步）。v0.1.4 为 Android、iOS/iPadOS 与 Web 增加简体中文和英文，支持设备/浏览器独立语言偏好，并改善辅助字号布局与错误提示。正式发布、保留数据升级和配套服务端部署记录见 [执行记录](docs/history/roadmap-execution.md)，剩余验收和到期提醒见 [当前待办](docs/TODO.md)。
 
 ## 技术栈
 
@@ -12,6 +16,8 @@ SuirenX（燧人）是一个个人工具箱项目。第一版个人资产管理�
 - 数据库：SQLite、GORM
 - 构建：Gradle 9.6、Version Catalog、Convention Plugins
 - Web：Go 内嵌原生 HTML/CSS/JavaScript；PostgreSQL 和 C++ 模块仍留待评估
+- 配置同步：Go 服务端 `/v2` 协议 + `tools/dsh-plugins/config-sync` 的 DSH 插件与 CLI（Node.js 20+）
+- 服务端备份：`suirenx-backup`（SQLite 快照打包为 WinZip AES-256 加密 zip）
 
 Proto 描述的是 HTTP + JSON API 契约，并不强制使用 gRPC 或二进制 Protobuf。这样未来将 Go 模块替换为 C++ 时，移动端契约可以保持稳定。
 
@@ -28,11 +34,13 @@ Proto 描述的是 HTTP + JSON API 契约，并不强制使用 gRPC 或二进制
 │   ├── core/ui/                     Compose 主题与共享 UI
 │   ├── feature/assets/              资产列表与新增/编辑表单
 │   ├── feature/tools/               工具入口
-│   └── feature/expiry/              日用品保质期管理
+│   ├── feature/expiry/              日用品保质期管理
+│   └── feature/settings/            账号、同步、服务器与工具设置
 ├── build-logic/convention/          Gradle 约定插件
 ├── apps/ios/                        SwiftUI 通用 iPhone/iPad 工程与可独立测试的 Swift 核心
 ├── docs/                            架构说明与任务清单
-└── services/api/                    Hertz + GORM + SQLite 服务
+├── tools/dsh-plugins/config-sync/   DSH 配置同步插件、CLI、协议与测试
+└── services/api/                    Hertz + GORM + SQLite 服务（含 /v2 配置同步与 suirenx-backup）
 ```
 
 文档入口见 [docs](docs/README.md)；[v0.1.0 范围](docs/prd/v0.1.0.md)、[发布准备](docs/release-readiness.md)与[当前待办](docs/TODO.md)分别记录本版需求、发布步骤和剩余工作。
@@ -48,6 +56,7 @@ Proto 描述的是 HTTP + JSON API 契约，并不强制使用 gRPC 或二进制
 - Go 1.25+
 - `hz` 0.9.7（代码生成固定版本）
 - `protoc`
+- Node.js 20+（配置同步插件、CLI 与插件测试）
 
 Gradle、Android Gradle Plugin 和应用依赖由项目 Wrapper 自动管理，不需要单独通过 Homebrew 安装 Gradle。
 
@@ -62,7 +71,7 @@ go run ./cmd/server
 
 默认监听 `http://localhost:8888`。`SUIRENX_JWT_SECRET` 是账号 API 的 HS256 签名密钥，至少 32 字节；首次启动会自动创建 `services/api/data/suirenx.db`，不会创建无主的匿名演示资产；该目录不会提交到 Git。生产环境应通过部署平台的 secret store 注入密钥，并为每个环境使用独立密钥。
 
-设置 `CONFIG_SYNC_ADMIN_TOKEN` 后，同一进程还会提供通用配置同步协议 `/v2` 和超管 Web 管理页 `#configsync`；未设置时这些路由不注册。管理页可创建空间、查看或删除 head 文件、撤销设备、生成一次性配对码；客户端接入方式见 [配置同步插件](tools/dsh-plugins/config-sync/README.md)。服务端加密备份见 [加密备份工具](docs/web-deployment.md#加密备份工具suirenx-backup)。
+设置 `CONFIG_SYNC_ADMIN_TOKEN` 后，同一进程还会提供通用配置同步协议 `/v2` 和超管 Web 管理页 `#configsync`；未设置时这些路由不注册，token 少于 16 字节会拒绝启动。管理页可创建或删除空间、查看、下载或删除 head 文件、查看版本历史、撤销或删除设备、生成一次性配对码；客户端接入与同步行为见 [配置同步插件](tools/dsh-plugins/config-sync/README.md) 与 [PROTOCOL.md](tools/dsh-plugins/config-sync/PROTOCOL.md)。服务端加密备份见 [加密备份工具](docs/web-deployment.md#加密备份工具suirenx-backup)。
 
 验证健康接口：
 
@@ -74,9 +83,7 @@ curl --fail http://localhost:8888/healthz
 
 ## 数据库升级
 
-API 启动时按编号执行内置 SQL 迁移，迁移记录保存在 `schema_migrations`。
-开发阶段只维护唯一的 `001_init.sql`；旧库不自动重建，先备份或导出。上线后先修改 AGENTS.md，再启用不可变的增量迁移。
-详见[迁移与恢复说明](docs/database-migrations.md)。
+API 启动时按编号执行内置 SQL 迁移，迁移记录保存在 `schema_migrations`；当前包含 `001_init.sql` 基线与 `002_web_admin.sql`、`003_asset_sale_price.sql`、`004_config_sync.sql`。`001_init.sql` 和已部署的迁移不可改写，结构变更只能追加新的编号 SQL 文件，并补充升级与回滚测试。迁移校验失败会停止启动，不会自动重建旧库；先备份或导出再显式处理。运行时开关优先使用已有设置表。详见[迁移与恢复说明](docs/database-migrations.md)。
 
 ## 运行 Android
 
@@ -91,6 +98,8 @@ API 启动时按编号执行内置 SQL 迁移，迁移记录保存在 `schema_mi
 保存成功后返回资产列表；保存不等待网络，同步失败可以单独重试。
 
 首次启动直接使用本地 Room，无需服务器。设置中可选开启同步、配置账号与地址，选择每次修改后同步或定时同步；始终可手动同步。后台失败保留本机数据和待发送批次。备份/恢复始终针对本机完整数据，恢复前自动备份。
+
+首页只统计服役中且未归档资产；资产页的金额、数量与日均成本随当前分组、标签和搜索变化。设置中的「工具设置」可按工具选择「首页展示 / 仅工具页 / 停用」；停用只隐藏入口，不删除业务记录、同步元数据或备份。
 
 模拟器通过 `http://10.0.2.2:8888/` 连接开发服务；明文 HTTP 仅 Debug 开放。首次同步前应用会备份并整理当前账号旧缓存；更换账号不会自动上传已绑定的数据集。真实多设备验收范围见 [TODO](docs/TODO.md)。
 
@@ -119,6 +128,8 @@ xcodebuild -project apps/ios/SuirenX.xcodeproj -scheme SuirenX \
 iPadOS 26 的真实窗口调整用例需在专用模拟器开启“窗口化 App”，并以 `TEST_RUNNER_SUIRENX_IOS_WINDOWING_TESTS=1` 显式运行；它拖动系统窗口控制柄，检查窄窗口中的草稿和导航，默认跳过以免改动日常设备的窗口状态。最大字号回归在 iPad 使用原生 Command-S 保存入口，普通字号另有触控回归。请复用 Xcode 已安装的运行时。没有配置签名的设备目标构建、模拟器运行和实体机验收应分别记录。
 
 数据保存在设备 SQLite；账号令牌仅保存在不可跨设备迁移的 Keychain 条目。备份采用 Android 相同的本地 JSON v1，只恢复业务数据；恢复前和切换同步目标前先保存安全备份。iOS 后台同步由系统决定运行时机，定时选项为期望频率，始终保留立即同步入口。Debug 可连接开发 HTTP 服务，Release 只接受 HTTPS 地址。
+
+与 Android 一致，iOS/iPadOS 首页只统计服役中且未归档资产，工具设置支持「首页展示 / 仅工具页 / 停用」。
 
 ## 当前 API
 
@@ -151,7 +162,7 @@ Content-Type: application/json
 
 成功时返回 `201`。客户端应将 `access_token` 作为 bearer token 保存，并仅发送给签发它的服务器地址。注销接口要求认证，但 JWT 是无状态令牌；注销只确认本地会话结束，不会让已签发令牌立即失效，令牌在过期前仍可被接受。**账号停用（`PATCH /api/v1/admin/accounts/{id}/status`）同样只阻止后续登录，不会撤销已签发的令牌**；需要在凭据泄漏后立即切断访问时，必须轮换服务端 `SUIRENX_JWT_SECRET` 并重启，使全部令牌签名校验失败。
 
-注册与登录在服务层按"被请求的账号名"和"连接对端地址"分别限流：超限时返回 `429`，`code` 为 `too_many_attempts`，且该窗口内的正确密码同样被拒绝。限流键不取自 `X-Forwarded-For` 等客户端可控头；在 loopback 反向代理后所有请求共用同一个对端预算，这属于 fail-closed 的预期行为。配置文件正文上限为 10 MiB（10485760 字节），HTTP 请求体上限为 12 MiB。
+注册与登录在服务层按"被请求的账号名"和"连接对端地址"分别限流：超限时返回 `429`，`code` 为 `too_many_attempts`，且该窗口内的正确密码同样被拒绝。限流键不取自 `X-Forwarded-For` 等客户端可控头；在 loopback 反向代理后所有请求共用同一个对端预算，这属于 fail-closed 的预期行为。配置文件正文上限为 10 MiB（10485760 字节），HTTP 请求体上限由正文上限的六倍加 2 MiB 推导，当前为 62 MiB，以容纳最坏情况的 JSON 转义。
 
 同步请求使用稳定的幂等键；客户端必须先持久化整个批次，网络重试时复用完全相同的键和内容。下面是空批次增量拉取示例：
 
@@ -167,6 +178,15 @@ Content-Type: application/json
 
 服务端响应会回传 `X-Request-ID`；错误响应保留可读的 `error` 字符串，并附带稳定的 `code` 与 `request_id`，便于客户端展示错误和维护者关联结构化服务日志。服务端默认读、写、空闲超时分别为 10、30、60 秒；Android 普通请求超时为连接 10 秒、总调用 30 秒，健康探测使用较短的 5/8 秒预算。
 
+## 配置同步
+
+设置 `CONFIG_SYNC_ADMIN_TOKEN` 后，同一 Go 进程会挂载通用配置同步协议 `/v2`，并在现有 Web 中提供超管管理页 `#configsync`。服务端只把 space 当作不透明租户，设备 token 与一次性配对码只保存摘要，配对按码摘要和真实对端地址限流。协议与端点见 [PROTOCOL.md](tools/dsh-plugins/config-sync/PROTOCOL.md)，安装与客户端行为见 [配置同步插件](tools/dsh-plugins/config-sync/README.md)。
+
+- 客户端覆盖 DSH、opencode、Obsidian 与 iTerm2。插件页先展示本地与远程的文件及插件条目差异，再统一执行拉取、推送、插件清单应用和已配置的密钥同步：「立即推送」先用本机插件状态写回 `plugins.json`，再以本地同步文件覆盖远端；「立即拉取」以远端覆盖本地并应用清单，被替换或删除的本地托管文件先备份。CLI 与 `config_sync` 工具保留三向合并和冲突处理。
+- `plugins.json` 是机器无关的插件清单：不支持 `hosts`，拒绝本机 `link:` 依赖，`enabled` 独立控制安装与选择；清单可用于安装缺失插件、升级到声明版本并启用或停用 bundle。同步不会写 profile 的 `package.json` 或锁文件。
+- 可选的 DSH API 密钥同步默认关闭：只同步凭据库中的 `refs` 与 `kind: api-key` 记录，OAuth grant、设备会话和 `.env` 永不同步。口令经 scrypt 派生，本机用 AES-256-GCM 加密后上传到保留路径 `.config-sync/keys.json`；服务器只保存密文，普通配置同步按 passthrough 原样保留该文件。
+- 服务端每个空间只保留最近 30 个 revision：提交成功时在同一事务内清理更旧版本（同时始终保留 head），读取已清理版本返回 `404`。提交成功或删除空间时回收超过 30 天且未被任何保留版本引用的 blob；仍被引用或上传不足 30 天的 blob 保留，重新上传会刷新 30 天保留期。服务启动时及每日也会运行回收。
+
 ## 开发约定
 
 - 金额统一存储为整数“分”。
@@ -174,16 +194,29 @@ Content-Type: application/json
 - Android 领域层不依赖 Android Framework。
 - 服务端业务层不依赖 GORM 实现。
 - API 变更先修改 `api/proto`，再更新服务和客户端。
+- `/v2` 配置同步保持通用：服务器只把 space 看作不透明租户，不加入应用专属字段。
+- 根 README 默认简体中文（`README.md`），英文版为 `README.en.md`；修改时两边同步并保留顶部语言切换链接。
 - 不提交 APK、构建目录、本地 SQLite、签名文件或 `local.properties`。
 
 ## 验证
 
 ```shell
 go test ./...
+python3 scripts/check_android_localizations.py
 (cd services/api && go test ./... && go vet ./...)
+node --test services/api/internal/transport/http/webui/i18n.test.cjs
 ./gradlew :apps:android:app:assembleDebug
 ./gradlew :apps:android:feature:assets:testDebugUnitTest :apps:android:feature:expiry:testDebugUnitTest
+swift test --package-path apps/ios
+xcodebuild -project apps/ios/SuirenX.xcodeproj -scheme SuirenX \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 git diff --check
+```
+
+配置同步插件测试（首次需在插件目录安装依赖）：
+
+```shell
+(cd tools/dsh-plugins/config-sync && npm install && npm test)
 ```
 
 ## License
