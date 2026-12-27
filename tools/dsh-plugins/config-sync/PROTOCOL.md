@@ -38,6 +38,13 @@ A **tree** is the complete managed state of a space:
   tombstones sorted, and the keys in the order above.
 - `revision = "sha256:" + sha256(canonical serialization)`. A revision therefore names its content: two
   machines with the same files always agree on the revision, and a no-op commit is not a new revision.
+- The official server keeps the latest 30 revisions of each space. A successful commit prunes older
+  revisions in the same transaction and always retains the head; reading a pruned revision answers `404`.
+- Blobs are content-addressed and may be shared across spaces. A successful commit or space deletion
+  garbage-collects blobs last uploaded more than 30 days ago when no retained revision references them;
+  referenced blobs are kept regardless of age. Uploading a blob again (PUT or inline) refreshes its
+  30-day retention deadline. The official server also runs this collection at startup and daily, so
+  unreferenced blobs expire even when a space receives no new writes.
 
 ## Endpoints
 

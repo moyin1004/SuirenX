@@ -22,13 +22,15 @@ import (
 )
 
 const (
-	defaultMaxBlobBytes = 16 << 20
-	maxInlineBytes      = 32 << 20
-	pairingCodeTTL      = 5 * time.Minute
-	minPairingCodeTTL   = time.Minute
-	pairCodeAttempts    = 10
-	pairPeerAttempts    = 30
-	pairWindow          = 5 * time.Minute
+	defaultMaxBlobBytes  = 16 << 20
+	maxInlineBytes       = 32 << 20
+	revisionHistoryLimit = 30
+	blobRetentionPeriod  = 30 * 24 * time.Hour
+	pairingCodeTTL       = 5 * time.Minute
+	minPairingCodeTTL    = time.Minute
+	pairCodeAttempts     = 10
+	pairPeerAttempts     = 30
+	pairWindow           = 5 * time.Minute
 )
 
 var codeAlphabet = []rune("23456789ABCDEFGHJKLMNPQRSTUVWXYZ")
@@ -321,7 +323,7 @@ func (s *Service) Commit(ctx context.Context, token, space string, request Commi
 		return "", err
 	}
 	revision := domain.Revision(tree)
-	if err := s.store.Commit(ctx, space, request.Base, revision, tree, inline); err != nil {
+	if err := s.store.Commit(ctx, space, request.Base, revision, tree, inline, revisionHistoryLimit, s.now().Add(-blobRetentionPeriod)); err != nil {
 		var stale *domain.StaleError
 		if errors.As(err, &stale) {
 			headTree, treeErr := s.store.Tree(ctx, space, stale.Head)
@@ -612,7 +614,7 @@ func (s *Service) AdminSpaceDetail(ctx context.Context, space string) (SpaceDeta
 	if err != nil {
 		return SpaceDetail{}, fmt.Errorf("list devices: %w", err)
 	}
-	revisions, err := s.store.ListRevisions(ctx, space, 30)
+	revisions, err := s.store.ListRevisions(ctx, space, revisionHistoryLimit)
 	if err != nil {
 		return SpaceDetail{}, fmt.Errorf("list revisions: %w", err)
 	}
@@ -652,7 +654,7 @@ func (s *Service) AdminSpaceDetail(ctx context.Context, space string) (SpaceDeta
 }
 
 func (s *Service) AdminDeleteSpace(ctx context.Context, space string) error {
-	if err := s.store.DeleteSpace(ctx, space); err != nil {
+	if err := s.store.DeleteSpace(ctx, space, s.now().Add(-blobRetentionPeriod)); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return fail(KindNotFound, "no such space")
 		}
@@ -661,9 +663,19 @@ func (s *Service) AdminDeleteSpace(ctx context.Context, space string) error {
 	return nil
 }
 
+// CollectBlobGarbage deletes blobs older than the retention period that no
+// retained revision in any space references.
+func (s *Service) CollectBlobGarbage(ctx context.Context) error {
+	if err := s.store.PruneBlobs(ctx, s.now().Add(-blobRetentionPeriod)); err != nil {
+		return fmt.Errorf("collect blob garbage: %w", err)
+	}
+	return nil
+}
+
 // AdminDeleteFile removes one path from a space's head by publishing a new
 // revision. The path becomes a tombstone so every client reads the removal as a
-// server-side deletion; the blob stays content-addressed and is never rewritten.
+// server-side deletion; the blob stays content-addressed and is reclaimed by
+// retention-based garbage collection once no revision references it.
 func (s *Service) AdminDeleteFile(ctx context.Context, space, path string) (string, error) {
 	if err := domain.CheckPath(path); err != nil {
 		return "", fail(KindBadRequest, "%s", err)
@@ -700,7 +712,7 @@ func (s *Service) AdminDeleteFile(ctx context.Context, space, path string) (stri
 		return "", fail(KindBadRequest, "%s", err)
 	}
 	revision := domain.Revision(next)
-	if err := s.store.Commit(ctx, space, head, revision, next, nil); err != nil {
+	if err := s.store.Commit(ctx, space, head, revision, next, nil, revisionHistoryLimit, s.now().Add(-blobRetentionPeriod)); err != nil {
 		var stale *domain.StaleError
 		if errors.As(err, &stale) {
 			return "", fail(KindConflict, "the head moved; reload the space and try again")

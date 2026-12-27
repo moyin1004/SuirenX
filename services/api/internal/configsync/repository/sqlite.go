@@ -101,7 +101,10 @@ func (s *SQLiteStore) Tree(ctx context.Context, space string, revision string) (
 	return tree, nil
 }
 
-func (s *SQLiteStore) Commit(ctx context.Context, space, base, revision string, tree domain.Tree, config_blobs map[string][]byte) error {
+func (s *SQLiteStore) Commit(ctx context.Context, space, base, revision string, tree domain.Tree, config_blobs map[string][]byte, keepRevisions int, pruneBlobsBefore time.Time) error {
+	if keepRevisions < 1 {
+		return fmt.Errorf("commit: keep at least one revision")
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin commit: %w", err)
@@ -144,7 +147,7 @@ func (s *SQLiteStore) Commit(ctx context.Context, space, base, revision string, 
 	now := formatTime(time.Now())
 	for id, data := range config_blobs {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO config_blobs(hash,size,data,created_at) VALUES (?,?,?,?) ON CONFLICT(hash) DO NOTHING`,
+			`INSERT INTO config_blobs(hash,size,data,created_at) VALUES (?,?,?,?) ON CONFLICT(hash) DO UPDATE SET created_at=excluded.created_at`,
 			id, int64(len(data)), data, now); err != nil {
 			return fmt.Errorf("store inline blob %s: %w", id, err)
 		}
@@ -157,6 +160,23 @@ func (s *SQLiteStore) Commit(ctx context.Context, space, base, revision string, 
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE config_space_heads SET revision=? WHERE space_id=?`, revision, space); err != nil {
 		return fmt.Errorf("advance space head: %w", err)
+	}
+	// Keep the head explicitly so a backwards clock adjustment cannot prune the
+	// revision the space currently points at. Revision pruning does not touch
+	// blobs; pruneBlobs below decides whether any expired content is now orphaned.
+	if _, err := tx.ExecContext(ctx, `
+DELETE FROM config_revisions
+WHERE space_id = ? AND revision <> ?
+  AND revision NOT IN (
+    SELECT revision FROM config_revisions
+    WHERE space_id = ? AND revision <> ?
+    ORDER BY created_at DESC, revision DESC
+    LIMIT ?
+  )`, space, revision, space, revision, keepRevisions-1); err != nil {
+		return fmt.Errorf("prune old revisions: %w", err)
+	}
+	if err := pruneBlobs(ctx, tx, pruneBlobsBefore); err != nil {
+		return fmt.Errorf("prune blobs after commit: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit revision: %w", err)
@@ -178,10 +198,25 @@ func (s *SQLiteStore) Blob(ctx context.Context, id string) ([]byte, bool, error)
 
 func (s *SQLiteStore) PutBlob(ctx context.Context, id string, data []byte) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO config_blobs(hash,size,data,created_at) VALUES (?,?,?,?) ON CONFLICT(hash) DO NOTHING`,
+		`INSERT INTO config_blobs(hash,size,data,created_at) VALUES (?,?,?,?) ON CONFLICT(hash) DO UPDATE SET created_at=excluded.created_at`,
 		id, int64(len(data)), data, formatTime(time.Now()))
 	if err != nil {
 		return fmt.Errorf("store blob: %w", err)
+	}
+	return nil
+}
+
+func (s *SQLiteStore) PruneBlobs(ctx context.Context, before time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin blob garbage collection: %w", err)
+	}
+	defer tx.Rollback()
+	if err := pruneBlobs(ctx, tx, before); err != nil {
+		return fmt.Errorf("prune blobs: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit blob garbage collection: %w", err)
 	}
 	return nil
 }
@@ -393,7 +428,7 @@ WHERE space_id = ? ORDER BY created_at DESC, revision DESC LIMIT ?`, space, limi
 	return revisions, nil
 }
 
-func (s *SQLiteStore) DeleteSpace(ctx context.Context, space string) error {
+func (s *SQLiteStore) DeleteSpace(ctx context.Context, space string, pruneBlobsBefore time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin delete space: %w", err)
@@ -420,10 +455,86 @@ func (s *SQLiteStore) DeleteSpace(ctx context.Context, space string) error {
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+	if err := pruneBlobs(ctx, tx, pruneBlobsBefore); err != nil {
+		return fmt.Errorf("prune blobs after deleting space: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit delete space: %w", err)
 	}
 	return nil
+}
+
+// pruneBlobs deletes content that is past its retention period and no longer
+// referenced by any retained revision in any space. The caller must run it
+// inside the same write transaction as the revision change so the reference
+// snapshot and deletion stay atomic.
+func pruneBlobs(ctx context.Context, tx *sql.Tx, before time.Time) error {
+	referenced, err := referencedBlobs(ctx, tx)
+	if err != nil {
+		return err
+	}
+	cutoff := formatTime(before)
+	rows, err := tx.QueryContext(ctx, `SELECT hash FROM config_blobs WHERE created_at < ?`, cutoff)
+	if err != nil {
+		return fmt.Errorf("list expired blobs: %w", err)
+	}
+	defer rows.Close()
+	var orphans []string
+	for rows.Next() {
+		var hash string
+		if err := rows.Scan(&hash); err != nil {
+			return fmt.Errorf("scan expired blob: %w", err)
+		}
+		if _, ok := referenced[hash]; !ok {
+			orphans = append(orphans, hash)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate expired blobs: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("close expired blobs: %w", err)
+	}
+	if len(orphans) == 0 {
+		return nil
+	}
+	statement, err := tx.PrepareContext(ctx, `DELETE FROM config_blobs WHERE hash=? AND created_at < ?`)
+	if err != nil {
+		return fmt.Errorf("prepare delete expired blob: %w", err)
+	}
+	defer statement.Close()
+	for _, hash := range orphans {
+		if _, err := statement.ExecContext(ctx, hash, cutoff); err != nil {
+			return fmt.Errorf("delete expired blob %s: %w", hash, err)
+		}
+	}
+	return nil
+}
+
+func referencedBlobs(ctx context.Context, tx *sql.Tx) (map[string]struct{}, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT tree_json FROM config_revisions`)
+	if err != nil {
+		return nil, fmt.Errorf("list retained revisions for blob GC: %w", err)
+	}
+	defer rows.Close()
+	referenced := make(map[string]struct{})
+	for rows.Next() {
+		var body string
+		if err := rows.Scan(&body); err != nil {
+			return nil, fmt.Errorf("scan retained revision for blob GC: %w", err)
+		}
+		var tree domain.Tree
+		if err := json.Unmarshal([]byte(body), &tree); err != nil {
+			return nil, fmt.Errorf("decode retained revision for blob GC: %w", err)
+		}
+		for _, entry := range tree.Entries {
+			referenced[entry.Blob] = struct{}{}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate retained revisions for blob GC: %w", err)
+	}
+	return referenced, nil
 }
 
 func parseTime(value string) time.Time {

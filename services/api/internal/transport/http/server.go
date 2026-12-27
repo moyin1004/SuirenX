@@ -16,14 +16,16 @@ import (
 	"github.com/moyin1004/suirenx/services/api/internal/service"
 	"github.com/moyin1004/suirenx/services/api/internal/transport/http/webui"
 	"gorm.io/gorm"
+	"log/slog"
 	"os"
 	"time"
 )
 
 const (
-	httpReadTimeout  = 10 * time.Second
-	httpWriteTimeout = 30 * time.Second
-	httpIdleTimeout  = 60 * time.Second
+	httpReadTimeout          = 10 * time.Second
+	httpWriteTimeout         = 30 * time.Second
+	httpIdleTimeout          = 60 * time.Second
+	configSyncBlobGCInterval = 24 * time.Hour
 	// Configuration bodies are capped at domain.MaxConfigContentBytes (10 MiB).
 	// JSON can encode one byte as six bytes (for example NUL as \u0000).
 	// Allow that worst-case expansion plus 2 MiB for the envelope. The decoded
@@ -75,12 +77,35 @@ func WithConfigSync(db *gorm.DB, adminToken string) ServerOption {
 		if err != nil {
 			panic(err)
 		}
+		go runConfigSyncBlobGC(context.Background(), configService)
 		configsynctransport.Register(h, configService, 0)
 		admin := &configSyncAdmin{
 			service: configService,
 			audit:   service.NewAdminService(repository.NewGormAuthRepository(db)),
 		}
 		admin.register(h)
+	}
+}
+
+// runConfigSyncBlobGC collects expired unreferenced blobs once at startup and
+// then daily. Writes also collect transactionally, so this loop only bounds
+// retention for deployments that stay idle for more than a month.
+func runConfigSyncBlobGC(ctx context.Context, svc *configsyncservice.Service) {
+	collect := func() {
+		if err := svc.CollectBlobGarbage(ctx); err != nil {
+			slog.Error("config-sync blob garbage collection failed", "error", err)
+		}
+	}
+	collect()
+	ticker := time.NewTicker(configSyncBlobGCInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			collect()
+		}
 	}
 }
 

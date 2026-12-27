@@ -55,12 +55,19 @@ type Store interface {
 	CreateSpace(ctx context.Context, id string, emptyRevision string, emptyTree domain.Tree, device DeviceRecord) error
 	Head(ctx context.Context, space string) (string, error)
 	Tree(ctx context.Context, space string, revision string) (domain.Tree, error)
-	// Commit stores blobs and a revision when base is still the head. A stale
-	// base returns *domain.StaleError and changes nothing.
-	Commit(ctx context.Context, space, base, revision string, tree domain.Tree, blobs map[string][]byte) error
+	// Commit stores blobs and a revision when base is still the head, then
+	// prunes the space down to its most recent keepRevisions revisions. It also
+	// deletes blobs created before pruneBlobsBefore when no retained revision
+	// references them. A stale base returns *domain.StaleError and changes
+	// nothing.
+	Commit(ctx context.Context, space, base, revision string, tree domain.Tree, blobs map[string][]byte, keepRevisions int, pruneBlobsBefore time.Time) error
 
 	Blob(ctx context.Context, id string) ([]byte, bool, error)
 	PutBlob(ctx context.Context, id string, data []byte) error
+	// PruneBlobs deletes blobs created before before that no retained revision
+	// references. It is used by the periodic garbage collector; Commit and
+	// DeleteSpace run the same collection inside their own transactions.
+	PruneBlobs(ctx context.Context, before time.Time) error
 
 	CreateDevice(ctx context.Context, device DeviceRecord) error
 	DeviceByTokenHash(ctx context.Context, tokenHash string) (DeviceRecord, error)
@@ -75,7 +82,8 @@ type Store interface {
 	ListSpaces(ctx context.Context) ([]SpaceRecord, error)
 	ListDevices(ctx context.Context, space string) ([]DeviceRecord, error)
 	ListRevisions(ctx context.Context, space string, limit int) ([]RevisionRecord, error)
-	// DeleteSpace removes a space and its revisions, devices and codes. Blobs
-	// are content-addressed and may still be referenced elsewhere.
-	DeleteSpace(ctx context.Context, space string) error
+	// DeleteSpace removes a space and its revisions, devices and codes, then
+	// deletes blobs created before pruneBlobsBefore that no retained revision
+	// still references.
+	DeleteSpace(ctx context.Context, space string, pruneBlobsBefore time.Time) error
 }
