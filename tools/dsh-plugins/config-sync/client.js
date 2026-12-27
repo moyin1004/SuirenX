@@ -334,8 +334,9 @@ window.__ModuleLoader__.load({
         font: 'inherit', fontSize: '12px', cursor: 'pointer',
       },
       primary: {
-        padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--dsw-alias-brand-primary)',
-        background: 'var(--dsw-alias-brand-primary)', color: '#fff', font: 'inherit', fontSize: '12px', cursor: 'pointer',
+        padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--dsw-alias-button-primary-fill)',
+        background: 'var(--dsw-alias-button-primary-fill)', color: 'var(--dsw-alias-label-primary-foreground)',
+        font: 'inherit', fontSize: '12px', cursor: 'pointer',
       },
       muted: { color: 'var(--dsw-alias-label-secondary)', fontSize: '11px' },
       list: { margin: 0, paddingLeft: '18px', color: 'var(--dsw-alias-label-secondary)', fontSize: '11px', lineHeight: 1.6 },

@@ -990,3 +990,7 @@ Android/iOS 首页资产集合统一为未归档且服役中；资产页在当�
 在版本裁剪之后增加事务内 Blob 垃圾回收：成功提交和删除空间时扫描所有空间仍保留 revision 的 entries 引用，删除 `created_at` 早于 30 天前且没有任何引用的 blob。被任一保留版本引用的 blob 无条件保留；最近 30 天内上传但尚未提交或已无引用的 blob 也不会删除。PUT 与 inline 重新上传同一 hash 会刷新 `created_at`，避免宽限期内被误回收。由于使用复用 `_txlock=immediate` 的 SQLite 写事务，引用快照与删除原子执行；除成功写操作外，服务启动时也运行一次并在之后每日运行同一回收逻辑，避免空闲部署永久保留过期垃圾。协议、部署说明、管理页中英文提示和 TODO 已同步更新；新增服务测试覆盖过期未引用、跨空间/30 天内保留、失败提交不回收、版本裁剪后回收、删除空间回收、PUT/inline 重新上传刷新保留期以及无写操作时的独立回收入口。
 
 2026-12-27 部署：提交 `939017f` 已推送到 `origin/main`。在正式主机 `txsvr` 上从该提交源码构建，先备份二进制、`.env`、Supervisor 配置和 SQLite 到 `/home/ubuntu/data/suirenx/backups/pre-blob-gc-20261227T044520Z`，并在生产库副本上预验健康、Web 资源与数据库完整性后切换 Supervisor。部署后本地和外部 HTTPS `/healthz` 正常，管理 token 的 `/v2/whoami` 返回 200，外部中英文 Web 资源均含新的 30 天回收提示；数据库 integrity 为 `ok`，迁移仍为 004。
+
+## 2026-12-27：配置同步插件深色模式主按钮修复
+
+DSH 深色主题的 `--dsw-alias-brand-primary` 是浅色填充，但插件主按钮把文字色硬编码为 `#fff`，导致保存、立即推送、配对等主按钮呈现白底白字。插件版本升至 0.9.1：主按钮边框与背景改用官方按钮 token `--dsw-alias-button-primary-fill`，文字改用随主题反转的 `--dsw-alias-label-primary-foreground`；浅色模式保持白字深底，深色模式改为深字浅底。客户端样式回归测试禁止硬编码十六进制/RGB/HSL 颜色，并锁定主按钮语义 token；66 项插件测试通过。本轮只修复仓库内插件源码，未替换 desktop profile 中按 Git 提交安装的 0.9.0，视觉复验和插件市场索引重钉待在默认分支合并后完成。
