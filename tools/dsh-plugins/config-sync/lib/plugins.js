@@ -196,6 +196,37 @@ export function planPlugins({ manifest, dependencies = {}, bundles = [] }) {
   return { wanted, missing, drifted, upgradable, enable, disable }
 }
 
+function pinKey(entry) {
+  if (entry.spec !== undefined) return "spec:" + entry.spec
+  return entry.version === undefined ? "name" : "version:" + entry.version
+}
+
+/** Plugin entries whose local and remote declarations differ, sorted by name. */
+export function diffManifests(local, remote) {
+  const localMap = new Map((local?.plugins ?? []).map((entry) => [entry.name, entry]))
+  const remoteMap = new Map((remote?.plugins ?? []).map((entry) => [entry.name, entry]))
+  const names = Array.from(new Set([...localMap.keys(), ...remoteMap.keys()])).sort()
+  const differences = []
+  for (const name of names) {
+    const left = localMap.get(name)
+    const right = remoteMap.get(name)
+    if (left === undefined) {
+      differences.push({ name, state: "only-remote", remote: right })
+      continue
+    }
+    if (right === undefined) {
+      differences.push({ name, state: "only-local", local: left })
+      continue
+    }
+    const changes = []
+    if (pinKey(left) !== pinKey(right)) changes.push("pin")
+    if ((left.enabled ?? null) !== (right.enabled ?? null)) changes.push("enabled")
+    if (changes.length === 0) continue
+    differences.push({ name, state: "changed", changes, local: left, remote: right })
+  }
+  return differences
+}
+
 function incompatibleOf(error, entry) {
   if (!Array.isArray(error?.incompatible)) return undefined
   return error.incompatible.map((item) => ({
@@ -357,9 +388,12 @@ function localPin(entry, declared) {
  * Rewrite the manifest from this machine: every entry records whether its
  * bundle is selected now and the version or spec this profile actually
  * depends on, and selected bundles missing from the manifest are appended.
- * A switched-off entry stays in the file with `enabled: false` so applying
- * the manifest does not select it. Local `link:` dependencies stay only in
- * the profile's package.json and are omitted from the manifest.
+ * An installed or installation-provided switched-off entry stays in the file
+ * with `enabled: false` so applying the manifest does not select it. A pin
+ * whose package this profile no longer depends on is dropped when it is also
+ * switched off, since applying it would install that package again. Local
+ * `link:` dependencies stay only in the profile's package.json and are
+ * omitted from the manifest.
  */
 export function captureManifest({ manifest, dependencies = {}, bundles = [] }) {
   const selected = new Set(bundles)
@@ -367,10 +401,18 @@ export function captureManifest({ manifest, dependencies = {}, bundles = [] }) {
   const plugins = []
   for (const entry of manifest.plugins) {
     seen.add(entry.name)
-    const pinned = localPin(entry, dependencies[entry.name])
+    const declared = dependencies[entry.name]
+    const pinned = localPin(entry, declared)
     // A link: dependency is machine-local and stays only in package.json.
     if (isLocalLinkSpec(pinned.spec)) continue
-    plugins.push({ ...pinned, enabled: selected.has(entry.name) })
+    const enabled = selected.has(entry.name)
+    // A pin for a package this profile no longer depends on and that is also
+    // switched off would be reinstalled on the next apply. Drop that stale
+    // pin instead; versionless bundles are provided by the installation and
+    // stay as selection declarations.
+    const installable = pinned.version !== undefined || pinned.spec !== undefined
+    if (declared === undefined && !enabled && installable) continue
+    plugins.push({ ...pinned, enabled })
   }
   const added = []
   for (const name of selected) {

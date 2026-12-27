@@ -66,7 +66,11 @@ or unpair. **Sync API keys** and its **sync passphrase** are part of this same
 configuration area: enter the passphrase and press **保存** to unlock the local
 key-sync material. Pull and push on this page are one unified action: they move
 the configuration files, transfer API keys when a passphrase is configured, and
-apply `plugins.json` to this machine.
+apply `plugins.json` to this machine. On this page **Push now** overwrites the
+server with local synced files (first writing `plugins.json` from this machine's
+plugin state), while **Pull now** overwrites local synced files with the server
+tree and then applies its manifest. The single sync card lists the local and
+remote differences before you act.
 
 The row can also be pre-seeded in [cordis.patch.yml](cordis.patch.yml):
 
@@ -192,14 +196,18 @@ leave the selection exactly as it is on this machine. Selection changes go
 through `pluginManager.setBundleEnabled`, the same call as the switch on the
 Plugins page, so the profile `package.json` is updated by the Host.
 
-**Use this machine** rewrites every entry that applies here with the current
-selection and the dependency recorded in this profile's `package.json`: a plain
-version becomes `version`, and a non-plain install spec becomes `spec`; a local
-`link:` dependency is left out of the manifest instead.
-A package not declared locally keeps its existing pin. Selected bundles that are
-missing from the manifest are appended (except local links), the three core bundles are skipped, and
-a switched-off entry stays in the file as `enabled: false`. Because it rewrites
-the shared manifest, the other machine follows the change on its next apply.
+A **push** writes the manifest from this machine's current selection and the
+dependency recorded in this profile's `package.json`: a plain version becomes
+`version`, and a non-plain install spec becomes `spec`; a local `link:`
+dependency is left out of the manifest instead. An installed but switched-off
+entry stays with `enabled: false`, and so does a versionless
+installation-provided bundle that is not selected. A pinned entry whose package
+this profile no longer depends on is dropped when its bundle is switched off;
+keeping that stale pin would reinstall the package on the next apply. Pins for
+packages not declared locally are kept only while their bundle is still
+selected. Selected bundles missing from the manifest are appended (except local
+links), and the three core bundles are skipped. Because a push rewrites the
+shared manifest, the other machine follows the change on its next apply.
 
 This also covers plugins installed from the Plugins market: once a market
 install declares `dsh.bundle`, it behaves like any other bundle, so `enabled`
@@ -214,25 +222,25 @@ Older config-sync releases drop `enabled` when they parse `plugins.json`. Update
 every machine to that release before sharing an entry that uses it, or the other
 machine will treat the entry as a missing plugin.
 
-The plugin page compares the manifest with this profile's `package.json` and
-lists the entries that are missing, any entry whose pinned version is a plain
-upgrade over the declared one, and any explicit selection change.
-Pull and push apply exactly those entries through the Host plugin manager as
-part of the unified sync. Missing packages
-use `installBundle` (with `enabled: false` when the entry is switched off);
-third-party upgrades use `updateBundle`, which checks the registry version and
-the running DSH, then removes and reinstalls with rollback. Official bundles
-cannot use that path, because it accepts only third-party profile bundles; they
-are replaced the way the Plugins page does: `removeBundle`, then `installBundle`
-of the manifest's exact version, with the previous version restored when the
-installation fails. Selection changes use `setBundleEnabled`. A package whose
-install scripts need approval pauses and
-asks again with **Allow and retry**; the result then says whether a restart is required. This is the same
-manager and the same profile a plugin-source install uses, so the plugin remains
-a normal profile dependency the plugin page can still update or remove. A
-version below the declared pin, or a non-exact declaration such as a range, is
-reported as drift and is never changed automatically. `config_sync`
-action `plugins` exposes the same comparison without applying anything.
+The plugin page's single sync card lists the difference between the local
+manifest implied by this machine and the server's copy, including entries that
+are only on one side or that change the pin or `enabled` selection. **Pull now**
+overwrites local synced files with the server tree, then applies the downloaded
+manifest through the Host plugin manager: missing packages use `installBundle`
+(with `enabled: false` when the entry is switched off); third-party upgrades use
+`updateBundle`, which checks the registry version and the running DSH, then
+removes and reinstalls with rollback. Official bundles cannot use that path,
+because it accepts only third-party profile bundles; they are replaced the way
+the Plugins page does: `removeBundle`, then `installBundle` of the manifest's
+exact version, with the previous version restored when the installation fails.
+Selection changes use `setBundleEnabled`. A package whose install scripts need
+approval pauses and asks again with **Allow and retry**; the result then says
+whether a restart is required. This is the same manager and the same profile a
+plugin-source install uses, so the plugin remains a normal profile dependency
+the plugin page can still update or remove. A version below the declared pin, or
+a non-exact declaration such as a range, is reported as drift and is never
+changed automatically. `config_sync` action `plugins` exposes the local plan
+comparison without applying anything.
 
 An entry the compatibility gate rejects is reported with its `engines.dsh`
 requirement and the running DSH version; nothing is installed, and the panel
@@ -246,8 +254,8 @@ A new machine is restored in this order; the sync plugin cannot install itself.
    exist and the manifest's versionless entries resolve.
 2. Install `@suirenx/dsh-config-sync` on the new machine with the Git install
    above and pair it.
-3. On the plugin page press **Pull now**: `cordis.patch.yml` and `plugins.json`
-   arrive and the manifest is applied. It installs the pinned packages
+3. On the plugin page press **Pull now**: it overwrites local synced files with
+   the server tree, so `cordis.patch.yml` and `plugins.json` arrive and the manifest is applied. It installs the pinned packages
    (switched-off ones included, and they stay unselected), enables the declared
    bundles, and disables the ones the manifest turns off.
 4. Restart DSH so the patch rows and the new bundles load, then sign in to the
@@ -306,6 +314,8 @@ requires pairing again, and the old token is never sent anywhere else.
 
 The tool takes `action` and, for pairing only, a one-time `code`. There is no token
 parameter, because tool arguments are recorded in the session log.
+The tool actions and CLI use the three-way merge described below. The plugin
+page's **Pull now** / **Push now** use directional overwrite instead.
 
 - `status` compares local and server without writing.
 - `plugins` compares `plugins.json` with this profile and reports what is missing, without installing.
@@ -323,16 +333,22 @@ parameter, because tool arguments are recorded in the session log.
   or the action reports `keys-locked`.
 - `keys_forget` forgets only this machine's local unlock material.
 
-The plugin's detail page also exposes **Pull now** and **Push now**, plus a
-schedule of off / every minute / every hour / every day. These page actions are
-the unified sync described above: configuration files, API keys (only when a
-passphrase is configured), and applying the plugin manifest. A scheduled run
-uses the same bidirectional push merge as **Push now**; it is skipped while
-another sync is running and logs failures without interrupting DSH. The schedule
-is a volatile setting, so changing it takes effect without a restart. The tool
-actions and CLI commands remain granular: `pull` / `push` move configuration
-files only, `plugins` compares the manifest, and `keys_push` / `keys_pull` move
-encrypted API keys.
+The plugin's detail page exposes **Pull now** and **Push now** in one sync card
+that lists the local/remote file and plugin-manifest differences. On this page
+neither direction performs a three-way file merge: **Push now** first writes the
+manifest implied by this machine's plugin selection and installed versions,
+then overwrites the server tree with local synced files (plaintext secrets are
+still refused unless allowed). **Pull now** overwrites local synced files with
+the server tree, deleting local-only managed files after backing them up, and
+then applies the downloaded manifest. Both buttons use the encrypted key-sync
+path described above when a passphrase or unlock material is configured; key
+sync keeps its three-way merge and conflict prompt. A schedule of off / every
+minute / every hour / every day runs the same push sequence; it is skipped
+while another sync is running and logs failures without interrupting DSH. The
+schedule is a volatile setting, so changing it takes effect without a restart.
+The tool actions and CLI commands remain granular: `pull` / `push` move
+configuration files only and keep their three-way merge, `plugins` compares the
+manifest, and `keys_push` / `keys_pull` move encrypted API keys.
 
 If a push reports suspected plaintext secrets, the default is to refuse before
 anything is uploaded. Prefer replacing the value with a `${var:NAME}` placeholder
@@ -373,8 +389,10 @@ local unlock material, or unlock first when that environment variable is set.
   writes local key changes.
 - Writes are temporary file plus rename; a crash leaves the old file.
 - Downloads are verified against the tree's SHA-256 before anything is written.
-- A conflict stops the operation by default; nothing is overwritten. The plugin
-  page lists the conflicted paths and offers keep both, use local, or use server.
+- The tool and CLI file actions stop on a conflict by default; nothing is
+  overwritten. The plugin page instead overwrites by direction as described
+  above and backs up local files first; its encrypted API-key sync still stops
+  on a key conflict and offers local or server.
 - `${var:NAME}` placeholders are filled from the environment on write, so machine
   values never leave the machine.
 - API-key sync encrypts the selected DSH key subset on the client with a
@@ -390,10 +408,12 @@ local unlock material, or unlock first when that environment variable is set.
 - The plugin page's Pull now / Push now apply entries that `plugins.json`
   declares: install missing packages, upgrade an exact version below the
   declared pin, and apply an explicit `enabled`. They never downgrade; a
-  version above the pin is left alone and reported as drift. Installing runs
-  package scripts, so the page pauses for build-script approval and retries
-  only after Allow and retry. An unresolved file/key conflict or a refused
-  plaintext secret stops the run before the manifest step.
+  version above the pin is left alone and reported as drift. Pull overwrites
+  local synced files with the server tree; Push writes the local plugin state
+  to `plugins.json` and overwrites the server. Installing runs package scripts,
+  so the page pauses for build-script approval and retries only after Allow and
+  retry. An unresolved key conflict or a refused plaintext secret stops the run
+  before the manifest step.
 - The plugin is installed and verified in a desktop profile: the tool is
   registered, the plugin page renders its icon/detail document and row
   configuration, and both the pairing route and the authorization flow methods

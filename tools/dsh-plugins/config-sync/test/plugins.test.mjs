@@ -7,6 +7,7 @@ import {
   applyPlugins,
   captureManifest,
   compareVersions,
+  diffManifests,
   installMissing,
   isLocalLinkSpec,
   localLinkEntries,
@@ -177,9 +178,16 @@ test("capture adopts this machine's installed versions and specs", () => {
       { name: "linked", spec: "link:/old", enabled: true },
       { name: "switched", spec: "link:/old", enabled: true },
       { name: "missing", version: "1.0.0", enabled: true },
+      { name: "installed-off", version: "1.0.0", enabled: true },
+      { name: "provided-off", enabled: true },
     ],
   })
-  const dependencies = { "dsh-context": "0.95.0", linked: "link:/new", switched: "2.0.0" }
+  const dependencies = {
+    "dsh-context": "0.95.0",
+    linked: "link:/new",
+    switched: "2.0.0",
+    "installed-off": "1.0.0",
+  }
   const bundles = ["dsh-context", "linked", "switched"]
   const captured = captureManifest({ manifest, dependencies, bundles })
   const byName = Object.fromEntries(captured.plugins.map((entry) => [entry.name, entry]))
@@ -187,11 +195,53 @@ test("capture adopts this machine's installed versions and specs", () => {
   assert.equal(byName.linked, undefined)
   assert.equal(byName.switched.version, "2.0.0")
   assert.equal(byName.switched.spec, undefined)
-  assert.equal(byName.missing.version, "1.0.0")
-  assert.equal(byName.missing.enabled, false)
+  assert.equal(byName.missing, undefined)
+  assert.deepEqual(byName["installed-off"], { name: "installed-off", version: "1.0.0", enabled: false })
+  assert.deepEqual(byName["provided-off"], { name: "provided-off", enabled: false })
   assert.deepEqual(planPlugins({ manifest: parseManifest(captured), dependencies, bundles }).drifted, [])
   const again = captureManifest({ manifest: parseManifest(captured), dependencies, bundles })
   assert.deepEqual(again.plugins, captured.plugins)
+})
+
+test("capture drops switched-off pins for packages this profile does not have", () => {
+  const manifest = parseManifest({
+    plugins: [
+      { name: "uninstalled-version", version: "1.0.0", enabled: true },
+      { name: "uninstalled-spec", spec: "github:owner/repo#abc&path:/plugin", enabled: false },
+      { name: "still-selected", version: "2.0.0", enabled: true },
+    ],
+  })
+  const captured = captureManifest({ manifest, dependencies: {}, bundles: ["still-selected"] })
+  assert.deepEqual(captured.plugins, [{ name: "still-selected", version: "2.0.0", enabled: true }])
+})
+
+test("manifest diff reports changed pins, selections and entries on one side only", () => {
+  const local = parseManifest({
+    plugins: [
+      { name: "same", version: "1.0.0", enabled: true },
+      { name: "pin", version: "2.0.0", enabled: true },
+      { name: "flag", version: "1.0.0", enabled: true },
+      { name: "local-only", version: "1.0.0", enabled: false },
+    ],
+  })
+  const remote = parseManifest({
+    plugins: [
+      { name: "same", version: "1.0.0", enabled: true },
+      { name: "pin", version: "1.5.0", enabled: true },
+      { name: "flag", version: "1.0.0", enabled: false },
+      { name: "remote-only", enabled: true },
+    ],
+  })
+  const diff = diffManifests(local, remote)
+  assert.deepEqual(diff.map((item) => [item.name, item.state]), [
+    ["flag", "changed"],
+    ["local-only", "only-local"],
+    ["pin", "changed"],
+    ["remote-only", "only-remote"],
+  ])
+  assert.deepEqual(diff.find((item) => item.name === "pin").changes, ["pin"])
+  assert.deepEqual(diff.find((item) => item.name === "flag").changes, ["enabled"])
+  assert.equal(diff.find((item) => item.name === "remote-only").remote.name, "remote-only")
 })
 
 test("installMissing installs only the given entries and forwards build approval", async () => {

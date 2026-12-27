@@ -251,7 +251,7 @@ export function createSync({
     return backupDir
   }
 
-  async function planApply(tree, local, overrides) {
+  async function planApply(tree, local, overrides, options = {}) {
     const writes = []
     const deletes = []
     for (const entry of tree.entries) {
@@ -275,7 +275,19 @@ export function createSync({
       if (existing !== undefined && existing.equals(desired)) continue
       writes.push({ path: entry.path, bytes: desired })
     }
-    for (const path of tree.tombstones) if (local.has(path)) deletes.push(path)
+    const deleting = new Set()
+    for (const path of tree.tombstones) {
+      if (!local.has(path)) continue
+      deletes.push(path)
+      deleting.add(path)
+    }
+    if (options.replaceLocal === true) {
+      const wanted = new Set(tree.entries.map((entry) => entry.path))
+      for (const path of local.keys()) {
+        if (wanted.has(path) || deleting.has(path)) continue
+        deletes.push(path)
+      }
+    }
     return { writes, deletes }
   }
 
@@ -433,5 +445,112 @@ export function createSync({
     }
   }
 
-  return { scanLocal, status, pull, push, loadState, stateFile, backupRoot }
+  /**
+   * Make the server match this machine: upload the managed local files as the
+   * new server tree, keep server-only passthrough files, and remove managed
+   * files that only the server still has. Local files are never written.
+   */
+  async function pushReplace() {
+    const local = await scanLocal()
+    assertLocalManifestPortable(local)
+    const findings = findSecrets(local)
+    if (findings.length > 0 && !allowSecrets) {
+      throw new SyncError(
+        "secrets",
+        "refusing to upload " + findings.length + " line(s) that look like literal secrets; use a placeholder or set allowSecrets",
+        { findings },
+      )
+    }
+    const localTree = treeOf(local)
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const rawRemote = await remoteTree()
+      const kept = passthroughTree(rawRemote)
+      const managedPaths = new Set(localTree.entries.map((entry) => entry.path))
+      const tree = {
+        entries: sortEntries([
+          ...localTree.entries,
+          ...kept.entries.filter((entry) => !managedPaths.has(entry.path)),
+        ]),
+        tombstones: kept.tombstones.filter((path) => !managedPaths.has(path)).sort(),
+      }
+      await assertMergedManifestPortable(tree, local)
+      const remoteBlobs = new Set(rawRemote.entries.map((entry) => entry.blob))
+      const blobs = {}
+      let uploaded = 0
+      for (const entry of tree.entries) {
+        if (remoteBlobs.has(entry.blob)) continue
+        const value = local.get(entry.path)
+        if (value === undefined || value.entry.blob !== entry.blob) continue
+        if (entry.size <= INLINE_LIMIT) {
+          blobs[entry.blob] = value.bytes
+          uploaded += 1
+        } else {
+          await client.uploadBlob(value.bytes)
+          uploaded += 1
+        }
+      }
+      let committed
+      try {
+        committed = await client.commit(space, {
+          base: rawRemote.revision,
+          tree,
+          blobs,
+          message,
+          device,
+        })
+      } catch (error) {
+        if (error instanceof SyncError && error.code === "conflict" && attempt < 2) continue
+        throw error
+      }
+      const managed = managedTree(tree)
+      const plan = await planApply(managed, local, new Map())
+      const backupDir = await apply(plan)
+      await saveState(committed.revision, managed)
+      return {
+        ok: true,
+        space,
+        revision: committed.revision,
+        wrote: plan.writes.map((write) => write.path),
+        deleted: plan.deletes,
+        uploaded,
+        conflicts: [],
+        tombstones: managed.tombstones,
+        backupDir: backupDir ?? null,
+      }
+    }
+    throw new SyncError("conflict", "the server kept moving while this machine was uploading; try again")
+  }
+
+  /**
+   * Make this machine match the server: write the server's managed files,
+   * replace local-only managed files with nothing, and leave pass-through
+   * server files alone. Every touched file is backed up first.
+   */
+  async function pullReplace() {
+    const local = await scanLocal()
+    const rawRemote = await remoteTree()
+    const remote = managedTree(rawRemote)
+    await assertMergedManifestPortable(remote, local)
+    const plan = await planApply(remote, local, new Map(), { replaceLocal: true })
+    const backupDir = await apply(plan)
+    await saveState(rawRemote.revision, remote)
+    return {
+      ok: true,
+      space,
+      revision: rawRemote.revision,
+      wrote: plan.writes.map((write) => write.path),
+      deleted: plan.deletes,
+      conflicts: [],
+      tombstones: remote.tombstones,
+      backupDir: backupDir ?? null,
+    }
+  }
+
+  async function overwrite(direction) {
+    if (direction === "pull") return await pullReplace()
+    if (direction === "push") return await pushReplace()
+    throw new SyncError("bad-direction", "direction must be push or pull")
+  }
+
+  return { scanLocal, status, pull, push, pullReplace, pushReplace, overwrite, loadState, stateFile, backupRoot }
 }

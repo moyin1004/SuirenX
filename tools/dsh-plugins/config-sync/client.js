@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
       space: '空间',
       spaceHint: '例如 dsh/desktop、opencode/global；留空使用 dsh/<profile>',
       schedule: '定时同步',
-      scheduleHint: '按间隔自动双向同步。默认关闭。',
+      scheduleHint: '按间隔自动推送（本地覆盖远程）。默认关闭。',
       scheduleOff: '关闭',
       scheduleMinute: '每分钟',
       scheduleHour: '每小时',
@@ -30,14 +30,7 @@ window.__ModuleLoader__.load({
       syncWrote: '本地写入',
       syncDeleted: '本地删除',
       syncNoChanges: '无需改动',
-      syncConflict: '检测到冲突，未写入任何文件。请先处理冲突或调整冲突策略。',
-      conflictTitle: '发现冲突，尚未写入',
-      conflictHint: '本机与服务器都修改了下面的文件。选择后会重新执行刚才的同步：以本机为准会把本机版本写入服务器，以服务器为准会把服务器版本写入本机，保留双方会保留服务器版本并把本机版本另存为冲突副本。',
-      conflictKeepBoth: '保留双方',
-      conflictPreferLocal: '以本机为准',
-      conflictPreferRemote: '以服务器为准',
-      conflictCancel: '取消',
-      conflictMore: '另有未列出：',
+      syncConflict: '远程在同步期间发生变化，未能完成写入，请重试。',
       syncSecrets: '发现疑似明文密钥，已拒绝上传。',
       notPairedError: '这台机器还没有配对。',
       allowSecrets: '允许上传检测到的明文密钥',
@@ -110,10 +103,26 @@ window.__ModuleLoader__.load({
       configuredState: '配置已生效',
       saveFailed: '保存失败，配置未改变。',
       panelLabel: '配置同步',
-      panelHint: '同步服务器、配对与插件清单。',
+      panelHint: '同步服务器、配对，以及本机与远端的差别。',
+      diffTitle: '本地与远程',
+      diffHint: '文件和插件清单：推送用本地覆盖远程，拉取用远程覆盖本地。',
+      diffSame: '本地与远程一致。',
+      diffFailed: '无法读取本地与远程的差别，请重试。',
+      diffFiles: '文件差别',
+      diffPlugins: '插件清单差别',
+      diffLocal: '本地',
+      diffRemote: '远程',
+      diffFileChanged: '内容不同',
+      diffOnlyLocal: '仅本地',
+      diffOnlyRemote: '仅远程',
+      diffDeletedRemote: '远程已删除',
+      diffDeletedLocal: '本地已删除',
+      stateEnabled: '启用',
+      stateDisabled: '停用',
+      stateUnset: '未声明',
+      diffMore: '另有未列出：',
       pluginsTitle: '插件清单',
-      pluginsHint: 'plugins.json 随配置同步，只声明这台机器需要的插件与版本；拉取或推送时会自动应用清单。',
-      pluginsIncludedHint: '拉取和推送时会自动应用插件清单：安装缺失插件、升级、启用或停用。',
+      pluginsHint: 'plugins.json 随配置同步。推送会按本机插件状态写入清单并覆盖远程；拉取会用远程清单覆盖本地并自动应用。',
       pluginsNoManifest: '还没有 plugins.json。把它放进 profile 根目录并同步后，这里会列出本机缺少的插件。',
       pluginsAllPresent: '清单状态已满足。',
       pluginsMissing: '本机缺少插件',
@@ -142,11 +151,7 @@ window.__ModuleLoader__.load({
       pluginsManifestInvalid: 'plugins.json 无效：',
       pluginsLocalLinks: 'plugins.json 包含本机 link 依赖，不能同步：',
       pluginsLocalLinkRule: 'link: 依赖只属于本机，保留在 profile 的 package.json，不写入也不同步 plugins.json。',
-      syncLocalLink: 'plugins.json 包含本机 link 依赖，已拒绝同步。请删除这些条目，或使用「以本机为准写入清单」移除。',
-      pluginsCapture: '以本机为准写入清单',
-      pluginsCaptureConfirm: '用这台机器的插件选择与已安装版本覆盖清单里的 enabled、version 和 spec？这会改变共享的 plugins.json，另一台机器下次应用时会跟随。',
-      pluginsCaptured: '已按本机状态写入清单，记得同步',
-      pluginsCaptureHint: '读取本机 package.json 的 bundle 选择与 dependencies 写回 plugins.json：更新 enabled，并把适用条目的 version/spec 改成本机已安装的版本；本机 link 依赖不会写入清单。被关闭的条目保留为 enabled:false。',
+      syncLocalLink: 'plugins.json 包含 link: 依赖，已拒绝同步。请从清单中移除这些条目。',
       retry: '重试',
     }
     const en = {
@@ -157,7 +162,7 @@ window.__ModuleLoader__.load({
       space: 'Space',
       spaceHint: 'For example dsh/desktop or opencode/global; empty uses dsh/<profile>',
       schedule: 'Scheduled sync',
-      scheduleHint: 'Run a bidirectional sync at this interval. Off by default.',
+      scheduleHint: 'Run push on this interval (local overwrites remote). Off by default.',
       scheduleOff: 'Off',
       scheduleMinute: 'Every minute',
       scheduleHour: 'Every hour',
@@ -170,14 +175,7 @@ window.__ModuleLoader__.load({
       syncWrote: 'written',
       syncDeleted: 'deleted',
       syncNoChanges: 'no changes',
-      syncConflict: 'A conflict was found; nothing was written. Resolve it or change the conflict policy first.',
-      conflictTitle: 'Conflict found; nothing written',
-      conflictHint: 'Both sides changed the files below. Choosing an option reruns the same sync: use local writes the local version to the server, use server writes the server version locally, and keep both keeps the server version and saves the local copy as a conflict copy.',
-      conflictKeepBoth: 'Keep both',
-      conflictPreferLocal: 'Use local',
-      conflictPreferRemote: 'Use server',
-      conflictCancel: 'Cancel',
-      conflictMore: 'Also not listed:',
+      syncConflict: 'The server changed while syncing, so nothing was written; try again.',
       syncSecrets: 'A possible plaintext secret was found; upload refused.',
       notPairedError: 'This machine is not paired yet.',
       allowSecrets: 'Allow detected plaintext secrets',
@@ -250,10 +248,26 @@ window.__ModuleLoader__.load({
       configuredState: 'Configuration active',
       saveFailed: 'Save failed; the configuration did not change.',
       panelLabel: 'Config sync',
-      panelHint: 'Sync server, pairing and the plugin manifest.',
+      panelHint: 'Sync server, pairing and the difference between local and remote.',
+      diffTitle: 'Local and remote',
+      diffHint: 'Files and plugin manifest: push overwrites remote with local; pull overwrites local with remote.',
+      diffSame: 'Local and remote are in sync.',
+      diffFailed: 'Could not read the difference between local and remote; try again.',
+      diffFiles: 'File differences',
+      diffPlugins: 'Plugin manifest differences',
+      diffLocal: 'Local',
+      diffRemote: 'Remote',
+      diffFileChanged: 'Different content',
+      diffOnlyLocal: 'Local only',
+      diffOnlyRemote: 'Remote only',
+      diffDeletedRemote: 'Deleted remotely',
+      diffDeletedLocal: 'Deleted locally',
+      stateEnabled: 'enabled',
+      stateDisabled: 'disabled',
+      stateUnset: 'not declared',
+      diffMore: 'Also not listed: ',
       pluginsTitle: 'Plugin manifest',
-      pluginsHint: 'plugins.json travels with the synced settings and declares what this machine wants and which versions it should use; pull and push apply it automatically.',
-      pluginsIncludedHint: 'Pull and push apply the plugin manifest automatically: install missing plugins, upgrade, enable or disable.',
+      pluginsHint: 'plugins.json travels with the synced settings. Push writes this machine\'s plugin state to the manifest and overwrites remote; pull overwrites the local manifest with the remote one and applies it.',
       pluginsNoManifest: 'No plugins.json yet. Add it to the profile root and sync it, then this panel lists what this machine is missing.',
       pluginsAllPresent: 'The manifest state is satisfied.',
       pluginsMissing: 'Missing on this machine',
@@ -282,11 +296,7 @@ window.__ModuleLoader__.load({
       pluginsManifestInvalid: 'plugins.json is invalid: ',
       pluginsLocalLinks: 'plugins.json has machine-local link specs and cannot sync them:',
       pluginsLocalLinkRule: 'link: dependencies stay local to this profile\'s package.json and are never written to or synced through plugins.json.',
-      syncLocalLink: 'plugins.json contains machine-local link specs, so the sync was refused. Remove them with Use this machine or edit the manifest.',
-      pluginsCapture: 'Use this machine',
-      pluginsCaptureConfirm: 'Overwrite the enabled flags in plugins.json with this machine\'s current bundle selection and installed versions? This changes the shared manifest, and the other machine will follow on its next apply.',
-      pluginsCaptured: 'Manifest updated from this machine; sync it now.',
-      pluginsCaptureHint: 'Reads this profile\'s bundle selection and dependencies; writes enabled, and replaces version/spec for entries that apply here with this machine\'s installed version. Machine-local link dependencies are not written to the manifest. Entries that are off stay in the manifest as enabled:false.',
+      syncLocalLink: 'plugins.json contains machine-local link specs, so the sync was refused. Remove those entries from the manifest.',
       retry: 'Retry',
     }
 
@@ -361,9 +371,9 @@ window.__ModuleLoader__.load({
       const [keyConflict, setKeyConflict] = useState(null)
       const [message, setMessage] = useState('')
       const [failure, setFailure] = useState('')
-      const [conflict, setConflict] = useState(null)
-      const [pluginPlan, setPluginPlan] = useState(null)
-      const [pluginBusy, setPluginBusy] = useState(false)
+      const [diff, setDiff] = useState(null)
+      const [diffLoading, setDiffLoading] = useState(false)
+      const [diffFailure, setDiffFailure] = useState('')
       const [pluginNote, setPluginNote] = useState('')
       const [pluginFailure, setPluginFailure] = useState('')
       const [installReport, setInstallReport] = useState(null)
@@ -414,15 +424,22 @@ window.__ModuleLoader__.load({
         if (view === 'page' && syncKeys) void loadKeyState()
       }, [view, syncKeys, loadKeyState])
 
-      const loadPlugins = useCallback(async () => {
+      const loadDiff = useCallback(async () => {
+        setDiffLoading(true)
+        setDiffFailure('')
         try {
-          setPluginPlan(await api('/plugins/config-sync/plugins'))
-        } catch { /* the manifest panel stays hidden when the Host cannot answer */ }
+          setDiff(await api('/plugins/config-sync/diff'))
+        } catch {
+          setDiff(null)
+          setDiffFailure('failed')
+        } finally {
+          setDiffLoading(false)
+        }
       }, [])
 
       useEffect(() => {
-        if (view === 'page') void loadPlugins()
-      }, [view, loadPlugins])
+        if (view === 'page') void loadDiff()
+      }, [view, loadDiff])
 
       if (view === 'summary') return t('summary')
       if (!form) return h('p', { style: styles.hint }, t('unavailable'))
@@ -479,7 +496,7 @@ window.__ModuleLoader__.load({
             setMessage(t('saved'))
             await loadPairing()
             await loadKeyState()
-            if (!unlockFailed) void loadPlugins()
+            void loadDiff()
           } else {
             setFailure(t('saveFailed'))
           }
@@ -498,6 +515,7 @@ window.__ModuleLoader__.load({
           setCode('')
           setMessage(t('pairedNow'))
           await loadPairing()
+          void loadDiff()
         } catch (error) {
           if (error.code === 'expired') setFailure(t('codeExpired'))
           else if (error.code === 'rate-limited') setFailure(t('rateLimited'))
@@ -519,7 +537,7 @@ window.__ModuleLoader__.load({
             setKeyFailure(t('keysPassphraseMismatch')); return
           }
         }
-        setBusy(true); setMessage(''); setFailure(''); setSecretConsent(false); setConflict(null)
+        setBusy(true); setMessage(''); setFailure(''); setSecretConsent(false)
         setKeyNote(''); setKeyFailure('')
         setKeyConflict(null)
         setPluginNote(''); setPluginFailure(''); setInstallReport(null); setPendingBuilds([])
@@ -551,8 +569,6 @@ window.__ModuleLoader__.load({
             setKeyPassphraseConfirm('')
           }
           const pluginResult = result.plugins
-          if (pluginResult?.plugins) setPluginPlan(pluginResult.plugins)
-          else void loadPlugins()
           if (Array.isArray(pluginResult?.results) && pluginResult.results.length > 0) {
             setInstallReport(pluginResult.results)
             const builds = []
@@ -577,7 +593,6 @@ window.__ModuleLoader__.load({
         } catch (error) {
           if (error.code === 'conflict') {
             setFailure(t('syncConflict'))
-            setConflict({ direction, paths: Array.isArray(error.details?.paths) ? error.details.paths : [] })
           }
           else if (error.code === 'secrets') { setFailure(t('syncSecrets')); setSecretConsent(true) }
           else if (error.code === 'local-link') setFailure(t('syncLocalLink'))
@@ -596,6 +611,7 @@ window.__ModuleLoader__.load({
           if (String(error.code ?? '').startsWith('keys-') || error.code === 'not-paired') void loadKeyState()
         } finally {
           setBusy(false)
+          if (paired) void loadDiff()
         }
       }
 
@@ -605,6 +621,8 @@ window.__ModuleLoader__.load({
           await api('/plugins/config-sync/logout', { method: 'POST', body: '{}' })
           setMessage(t('logoutDone'))
           await loadPairing()
+          setDiff(null)
+          setDiffFailure('')
         } catch {
           setFailure(t('failed'))
         } finally {
@@ -628,11 +646,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const missingPlugins = pluginPlan?.plan?.missing ?? []
-      const upgradablePlugins = pluginPlan?.plan?.upgradable ?? []
-      const enablePlugins = pluginPlan?.plan?.enable ?? []
-      const disablePlugins = pluginPlan?.plan?.disable ?? []
-      const driftOnly = (pluginPlan?.plan?.drifted ?? []).filter((entry) => !upgradablePlugins.some((item) => item.name === entry.name))
       const incompatibleReport = (installReport ?? []).filter((item) => item.code === 'incompatible-version')
 
       const reportLine = (item) => {
@@ -646,19 +659,30 @@ window.__ModuleLoader__.load({
         return item.name + (item.action ? ' · ' + item.action : '') + (item.from ? ' · ' + item.from + ' → ' + item.to : '') + ' · ' + item.application + (item.code ? ' · ' + item.code : '')
       }
 
-      const capturePlugins = async () => {
-        if (!window.confirm(t('pluginsCaptureConfirm'))) return
-        setPluginBusy(true); setPluginNote(''); setPluginFailure(''); setInstallReport(null); setPendingBuilds([])
-        try {
-          const result = await api('/plugins/config-sync/plugins/capture', { method: 'POST', body: JSON.stringify({}) })
-          if (result.plugins) setPluginPlan(result.plugins)
-          setPluginNote(t('pluginsCaptured'))
-        } catch {
-          setPluginFailure(t('failed'))
-        } finally {
-          setPluginBusy(false)
-        }
+      const stateText = (entry) => {
+        if (entry?.enabled === true) return t('stateEnabled')
+        if (entry?.enabled === false) return t('stateDisabled')
+        return t('stateUnset')
       }
+      const pluginText = (entry) => {
+        const pin = entry?.spec !== undefined ? entry.spec : entry?.version
+        return pin === undefined ? stateText(entry) : pin + ' · ' + stateText(entry)
+      }
+      const pluginDiffLine = (entry) => {
+        if (entry.state === 'only-local') return entry.name + ' · ' + t('diffOnlyLocal') + ' · ' + pluginText(entry.local)
+        if (entry.state === 'only-remote') return entry.name + ' · ' + t('diffOnlyRemote') + ' · ' + pluginText(entry.remote)
+        return entry.name + ' · ' + t('diffLocal') + ' ' + pluginText(entry.local) + ' → ' + t('diffRemote') + ' ' + pluginText(entry.remote)
+      }
+      const fileDiffs = diff?.files ? [
+        ...(diff.files.changed ?? []).map((path) => ({ path, label: t('diffFileChanged') })),
+        ...(diff.files.onlyLocal ?? []).map((path) => ({ path, label: t('diffOnlyLocal') })),
+        ...(diff.files.onlyRemote ?? []).map((path) => ({ path, label: t('diffOnlyRemote') })),
+        ...(diff.files.deletedRemote ?? []).map((path) => ({ path, label: t('diffDeletedRemote') })),
+        ...(diff.files.deletedLocal ?? []).map((path) => ({ path, label: t('diffDeletedLocal') })),
+      ] : []
+      const pluginDiffs = diff?.plugins?.differences ?? []
+      const pluginDiffError = diff?.plugins?.error ?? ''
+      const diffSame = diff !== null && fileDiffs.length === 0 && pluginDiffs.length === 0 && pluginDiffError === ''
 
       return h('div', { style: styles.root },
         h('div', { style: styles.section },
@@ -823,145 +847,108 @@ window.__ModuleLoader__.load({
             ? h('span', { style: styles.muted }, t('readOnly'))
             : null,
         ),
-        message !== '' ? h('p', { style: styles.ok, role: 'status' }, message) : null,
-        failure !== '' ? h('p', { style: styles.bad, role: 'alert' }, failure) : null,
-        conflict
-          ? h('div', { style: styles.panel },
-            h('strong', { style: styles.label }, t('conflictTitle')),
-            h('p', { style: styles.hint }, t('conflictHint')),
-            conflict.paths.length
-              ? h('ul', { style: styles.list }, conflict.paths.slice(0, 20).map((path) => h('li', { key: path }, path)))
-              : null,
-            conflict.paths.length > 20
-              ? h('p', { style: styles.hint }, t('conflictMore') + ' ' + (conflict.paths.length - 20))
-              : null,
-            h('div', { style: styles.row },
-              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, { conflictPolicy: 'keep-both' }) }, t('conflictKeepBoth')),
-              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, { conflictPolicy: 'prefer-local' }) }, t('conflictPreferLocal')),
-              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync(conflict.direction, { conflictPolicy: 'prefer-remote' }) }, t('conflictPreferRemote')),
-              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => setConflict(null) }, t('conflictCancel')),
-            ),
-          )
-          : null,
-        keyConflict
-          ? h('div', { style: styles.panel },
-            h('strong', { style: styles.label }, t('keysTitle')),
-            h('p', { style: styles.hint }, t('keysConflict')),
-            keyConflict.keys.length > 0
-              ? h('ul', { style: styles.list }, keyConflict.keys.slice(0, 20).map((name) => h('li', { key: name }, name)))
-              : null,
-            keyConflict.keys.length > 20
-              ? h('p', { style: styles.hint }, t('keysConflictMore') + ' ' + String(keyConflict.keys.length - 20))
-              : null,
-            h('div', { style: styles.row },
-              h('button', {
-                type: 'button',
-                style: styles.button,
-                disabled: busy || keyBusy,
-                onClick: () => sync(keyConflict.direction, { conflictPolicy: 'prefer-local' }),
-              }, t('keysUseLocal')),
-              h('button', {
-                type: 'button',
-                style: styles.button,
-                disabled: busy || keyBusy,
-                onClick: () => sync(keyConflict.direction, { conflictPolicy: 'prefer-remote' }),
-              }, t('keysUseRemote')),
-            ),
-          )
-          : null,
-        secretConsent
-          ? h('div', { style: styles.row },
-            h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync('push', { allowSecrets: true }) },
-              busy ? t('syncing') : t('forceUpload')),
-            h('span', { style: styles.hint }, t('forceUploadHint')),
-          )
-          : null,
-        h('div', { style: styles.row },
-          h('button', { type: 'button', style: styles.button, disabled: busy || !paired, onClick: () => sync('pull') },
-            busy ? t('syncing') : t('pullNow')),
-          h('button', { type: 'button', style: styles.button, disabled: busy || !paired, onClick: () => sync('push') },
-            busy ? t('syncing') : t('pushNow')),
-        ),
-        pluginPlan?.supported === true
-          ? h('div', { style: styles.panel },
-            h('strong', { style: styles.label }, t('pluginsTitle')),
-            h('p', { style: styles.hint }, t('pluginsHint')),
-            h('p', { style: styles.hint }, t('pluginsIncludedHint')),
-            h('p', { style: styles.hint }, t('pluginsLocalLinkRule')),
-            pluginPlan.manifest?.present === false
-              ? h('p', { style: styles.hint }, t('pluginsNoManifest'))
-              : null,
-            pluginPlan.error
-              ? h('p', { style: styles.bad }, t('pluginsManifestInvalid') + (pluginPlan.error.message ?? ''))
-              : null,
-            pluginPlan.localLinks?.length > 0
-              ? h('p', { style: styles.bad }, t('pluginsLocalLinks') + ' ' + pluginPlan.localLinks.map((entry) => entry.name + ' (' + entry.spec + ')').join(', '))
-              : null,
-            missingPlugins.length + upgradablePlugins.length + enablePlugins.length + disablePlugins.length > 0
-              ? h('div', { style: styles.section },
-                missingPlugins.length > 0
-                  ? h('div', null,
-                    h('p', { style: styles.label }, t('pluginsMissing') + ' (' + missingPlugins.length + ')'),
-                    h('ul', { style: styles.list }, missingPlugins.map((entry) => h('li', { key: entry.name }, entry.name + '  ' + entry.spec + (entry.enabled === false ? '  (' + t('pluginsInstallDisabled') + ')' : '')))))
-                  : null,
-                upgradablePlugins.length > 0
-                  ? h('div', null,
-                    h('p', { style: styles.label }, t('pluginsUpgradable') + ' (' + upgradablePlugins.length + ')'),
-                    h('p', { style: styles.hint }, t('pluginsUpgradeHint')),
-                    h('ul', { style: styles.list }, upgradablePlugins.map((entry) => h('li', { key: entry.name }, entry.name + ' · ' + entry.declared + ' → ' + entry.version))))
-                  : null,
-                enablePlugins.length + disablePlugins.length > 0
-                  ? h('div', null,
-                    h('p', { style: styles.hint }, t('pluginsSelectionHint')),
-                    enablePlugins.length > 0
-                      ? h('ul', { style: styles.list }, enablePlugins.map((entry) => h('li', { key: entry.name }, t('pluginsEnable') + ' · ' + entry.name)))
+        h('div', { style: styles.panel },
+          h('strong', { style: styles.label }, t('diffTitle')),
+          h('p', { style: styles.hint }, t('pluginsHint')),
+          !paired
+            ? h('p', { style: styles.hint }, t('notPairedError'))
+            : diffFailure !== ''
+              ? h('p', { style: styles.bad, role: 'alert' }, t('diffFailed'))
+              : diffLoading && diff === null
+                ? h('p', { style: styles.hint }, t('stateLoading'))
+                : diff !== null
+                  ? h('div', { style: styles.section },
+                    pluginDiffError !== ''
+                      ? h('p', { style: styles.bad, role: 'alert' }, t('pluginsManifestInvalid') + pluginDiffError)
                       : null,
-                    disablePlugins.length > 0
-                      ? h('ul', { style: styles.list }, disablePlugins.map((entry) => h('li', { key: entry.name }, t('pluginsDisable') + ' · ' + entry.name)))
-                      : null)
+                    diffSame ? h('p', { style: styles.ok }, t('diffSame')) : null,
+                    fileDiffs.length > 0
+                      ? h('div', { style: styles.section },
+                        h('p', { style: styles.label }, t('diffFiles') + ' (' + fileDiffs.length + ')'),
+                        h('ul', { style: styles.list }, fileDiffs.map((item) => h('li', { key: item.path + '·' + item.label },
+                          item.path + ' · ' + item.label))))
+                      : null,
+                    diff?.plugins?.supported !== false && (pluginDiffs.length > 0 || diff?.plugins?.localPresent || diff?.plugins?.remotePresent)
+                      ? h('div', { style: styles.section },
+                        h('p', { style: styles.label }, t('diffPlugins') + ' (' + pluginDiffs.length + ')'),
+                        h('p', { style: styles.hint },
+                          t('diffLocal') + ' ' + String(diff.plugins.localCount ?? 0) + ' · '
+                          + t('diffRemote') + ' ' + String(diff.plugins.remoteCount ?? 0)),
+                        pluginDiffs.length > 0
+                          ? h('ul', { style: styles.list }, pluginDiffs.slice(0, 30).map((entry) => h('li', { key: entry.name }, pluginDiffLine(entry))))
+                          : null,
+                        pluginDiffs.length > 30
+                          ? h('p', { style: styles.hint }, t('diffMore') + ' ' + String(pluginDiffs.length - 30))
+                          : null,
+                      )
+                      : null,
+                  )
                   : null,
-                pluginPlan.installer
-                  ? null
-                  : h('p', { style: styles.hint }, t('pluginsInstallerUnavailable')),
-              )
-              : (pluginPlan.manifest?.present === true && (pluginPlan.plan?.wanted?.length ?? 0) > 0 && driftOnly.length === 0 && (pluginPlan.localLinks?.length ?? 0) === 0
-                ? h('p', { style: styles.ok }, t('pluginsAllPresent'))
-                : null),
-            driftOnly.length > 0
-              ? h('div', null,
-                h('p', { style: styles.hint }, t('pluginsDrift')),
-                h('ul', { style: styles.list }, driftOnly.map((entry) => h('li', { key: entry.name }, entry.name + ' · ' + entry.declared + ' → ' + entry.version))),
-              )
-              : null,
-            h('div', { style: styles.row },
-              h('button', { type: 'button', style: styles.button, disabled: busy || pluginBusy, onClick: capturePlugins },
-                t('pluginsCapture')),
-            ),
-            h('p', { style: styles.hint }, t('pluginsCaptureHint')),
-            pendingBuilds.length > 0
-              ? h('div', { style: styles.section },
-                h('p', { style: styles.bad }, t('pluginsBuildBlocked') + ' ' + pendingBuilds.join(', ')),
+          h('div', { style: styles.row },
+            h('button', { type: 'button', style: styles.button, disabled: disabled || !paired, onClick: () => sync('pull') },
+              busy ? t('syncing') : t('pullNow')),
+            h('button', { type: 'button', style: styles.primary, disabled: disabled || !paired, onClick: () => sync('push') },
+              busy ? t('syncing') : t('pushNow')),
+          ),
+          h('p', { style: styles.hint }, t('diffHint')),
+          message !== '' ? h('p', { style: styles.ok, role: 'status' }, message) : null,
+          failure !== '' ? h('p', { style: styles.bad, role: 'alert' }, failure) : null,
+          keyConflict
+            ? h('div', { style: styles.section },
+              h('strong', { style: styles.label }, t('keysTitle')),
+              h('p', { style: styles.hint }, t('keysConflict')),
+              keyConflict.keys.length > 0
+                ? h('ul', { style: styles.list }, keyConflict.keys.slice(0, 20).map((name) => h('li', { key: name }, name)))
+                : null,
+              keyConflict.keys.length > 20
+                ? h('p', { style: styles.hint }, t('keysConflictMore') + ' ' + String(keyConflict.keys.length - 20))
+                : null,
+              h('div', { style: styles.row },
                 h('button', {
                   type: 'button',
                   style: styles.button,
-                  disabled: busy || pluginBusy,
-                  onClick: () => sync(lastDirection, { approvedBuilds: pendingBuilds }),
-                },
-                  t('pluginsApproveBuilds')),
-              )
-              : null,
-            installReport && installReport.length > 0
-              ? h('div', null,
-                h('ul', { style: styles.list }, installReport.map((item) => h('li', { key: item.name, style: item.application === 'failed' ? styles.bad : styles.ok },
-                  reportLine(item)))),
-                incompatibleReport.length > 0
-                  ? h('p', { style: styles.hint }, t('pluginsIncompatibleHint'))
-                  : null)
-              : null,
-            pluginNote !== '' ? h('p', { style: styles.ok }, pluginNote) : null,
-            pluginFailure !== '' ? h('p', { style: styles.bad }, pluginFailure) : null,
-          )
-          : null,
+                  disabled: busy || keyBusy,
+                  onClick: () => sync(keyConflict.direction, { conflictPolicy: 'prefer-local' }),
+                }, t('keysUseLocal')),
+                h('button', {
+                  type: 'button',
+                  style: styles.button,
+                  disabled: busy || keyBusy,
+                  onClick: () => sync(keyConflict.direction, { conflictPolicy: 'prefer-remote' }),
+                }, t('keysUseRemote')),
+              ),
+            )
+            : null,
+          secretConsent
+            ? h('div', { style: styles.row },
+              h('button', { type: 'button', style: styles.button, disabled: busy, onClick: () => sync('push', { allowSecrets: true }) },
+                busy ? t('syncing') : t('forceUpload')),
+              h('span', { style: styles.hint }, t('forceUploadHint')),
+            )
+            : null,
+          pendingBuilds.length > 0
+            ? h('div', { style: styles.section },
+              h('p', { style: styles.bad }, t('pluginsBuildBlocked') + ' ' + pendingBuilds.join(', ')),
+              h('button', {
+                type: 'button',
+                style: styles.button,
+                disabled: disabled,
+                onClick: () => sync(lastDirection, { approvedBuilds: pendingBuilds }),
+              },
+                t('pluginsApproveBuilds')),
+            )
+            : null,
+          installReport && installReport.length > 0
+            ? h('div', null,
+              h('ul', { style: styles.list }, installReport.map((item) => h('li', { key: item.name, style: item.application === 'failed' ? styles.bad : styles.ok },
+                reportLine(item)))),
+              incompatibleReport.length > 0
+                ? h('p', { style: styles.hint }, t('pluginsIncompatibleHint'))
+                : null)
+            : null,
+          pluginNote !== '' ? h('p', { style: styles.ok }, pluginNote) : null,
+          pluginFailure !== '' ? h('p', { style: styles.bad, role: 'alert' }, pluginFailure) : null,
+        ),
         h('div', { style: styles.panel },
           h('div', { style: styles.row },
             h('strong', { style: styles.label }, t('pairTitle')),

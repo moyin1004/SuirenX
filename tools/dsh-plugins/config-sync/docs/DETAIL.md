@@ -10,15 +10,24 @@ left-sidebar panel, so sync, pairing and the plugin manifest stay one click away
 
 For DSH it syncs the profile's settings file `cordis.patch.yml` and the
 machine-neutral plugin list `plugins.json`; the profile's package files are
-install state and are left alone on both sides. The plugin page lists entries
-that `plugins.json` declares but this machine lacks, and Pull now / Push now
-apply the manifest (install, upgrade, enable or disable) as part of the same
-unified sync.
+install state and are left alone on both sides. The plugin page's sync card
+shows the local/remote differences for those files and for plugin entries.
+Push now first writes the manifest implied by this machine's plugin state and
+then overwrites the server with local synced files. Pull now overwrites local
+synced files with the server tree and applies its manifest (install, upgrade,
+enable or disable); local files replaced or removed by a pull are backed up
+first.
 
 `plugins.json` cannot carry machine-local `link:` specs. A local link stays in
-the profile's `package.json`; capture omits it, both push and pull refuse a
-manifest containing one, and the plugin page warns about such entries with a
-one-click way to remove them.
+the profile's `package.json`; the automatic capture on push omits it, and pull
+refuses a remote manifest containing one. There is no separate manifest
+capture button.
+
+Capture also drops a switched-off pin whose package this profile no longer
+depends on. Otherwise a plugin the user uninstalled would still be declared
+disabled and be reinstalled on the next apply (and could fail the compatibility
+gate). Installed disabled entries and versionless installation-provided bundles
+stay as `enabled: false` selection declarations.
 
 Ordinary file sync never transfers the credential store, sessions, caches or `node_modules`,
 never takes a token as an argument, and refuses to upload a file that looks like it
@@ -33,6 +42,8 @@ Without a configured passphrase the rest of the sync runs and keys are skipped. 
 reserved ciphertext file is passthrough for normal config sync.
 
 Built-in adapters cover DSH profiles, opencode, Obsidian vaults and iTerm2
-settings. A conflicting change on both sides stops the operation instead of
-picking a winner: the tool and plugin page report the affected paths, then offer
-keep both, use local, or use server for that one run.
+settings. The `config_sync` tool and CLI keep three-way merging: a conflicting
+change on both sides stops the operation instead of picking a winner, reports
+the affected paths, and offers keep both, use local, or use server for that one
+run. The plugin page's Pull now / Push now instead overwrite by direction;
+API-key sync on that page still uses the key merge and conflict prompt.

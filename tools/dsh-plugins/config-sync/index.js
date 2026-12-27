@@ -20,7 +20,15 @@ import {
   spaceKeyOf,
 } from "./lib/auth.js"
 import { adapterIds, resolveAdapter } from "./lib/adapters.js"
-import { applyPlugins, captureManifest, localLinkEntries, planPlugins, readManifest } from "./lib/plugins.js"
+import {
+  applyPlugins,
+  captureManifest,
+  diffManifests,
+  localLinkEntries,
+  parseManifest,
+  planPlugins,
+  readManifest,
+} from "./lib/plugins.js"
 import { createSync } from "./lib/sync.js"
 import { buildTool } from "./lib/tool.js"
 import { createKeySync, defaultCredentialsPath } from "./lib/keys.js"
@@ -259,6 +267,80 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  /** Write the manifest implied by this machine's current selection and dependencies. */
+  async function captureLocalManifest() {
+    if (adapter.id !== "dsh") return { skipped: true, reason: "unsupported-adapter" }
+    const { dependencies, bundles } = await profileState()
+    const manifest = await readManifest(adapter.root)
+    const captured = captureManifest({ manifest, dependencies, bundles })
+    const target = join(adapter.root, "plugins.json")
+    const text = JSON.stringify(captured, null, 2) + String.fromCharCode(10)
+    let current
+    try {
+      current = await readFile(target, "utf8")
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error
+    }
+    if (current === text) return { skipped: true, reason: "nothing-to-capture" }
+    const temporary = target + ".config-sync.tmp"
+    await writeFile(temporary, text, { mode: 0o600 })
+    await rename(temporary, target)
+    return { skipped: false, captured: true }
+  }
+
+  async function readRemoteManifest(client) {
+    const tree = await client.getSpace(spaceOf())
+    const entry = (tree.entries ?? []).find((item) => item.path === "plugins.json")
+    if (entry === undefined) return { present: false, version: 1, plugins: [] }
+    const bytes = await client.getBlob(entry.blob)
+    let value
+    try {
+      value = JSON.parse(bytes.toString("utf8"))
+    } catch (error) {
+      throw new SyncError("manifest-invalid", "the server's plugins.json is not valid JSON")
+    }
+    return { present: true, ...parseManifest(value) }
+  }
+
+  /** File and plugin-manifest differences between this machine and the server. */
+  async function difference() {
+    const client = await connect()
+    const sync = engine(client)
+    const status = await sync.status()
+    const plugins = {
+      supported: adapter.id === "dsh",
+      localPresent: false,
+      remotePresent: false,
+      localCount: 0,
+      remoteCount: 0,
+      differences: [],
+      error: null,
+    }
+    if (adapter.id !== "dsh") return { ok: true, files: status, plugins }
+    let local
+    try {
+      const { dependencies, bundles } = await profileState()
+      const manifest = await readManifest(adapter.root)
+      local = captureManifest({ manifest, dependencies, bundles })
+      plugins.localPresent = manifest.present
+      plugins.localCount = local.plugins.length
+    } catch (error) {
+      if (!(error instanceof SyncError)) throw error
+      plugins.error = String(error.message ?? error)
+      return { ok: true, files: status, plugins }
+    }
+    try {
+      const remote = await readRemoteManifest(client)
+      plugins.remotePresent = remote.present
+      plugins.remoteCount = remote.plugins.length
+      plugins.differences = diffManifests(local, remote)
+    } catch (error) {
+      if (!(error instanceof SyncError)) throw error
+      plugins.error = String(error.message ?? error)
+    }
+    return { ok: true, files: status, plugins }
+  }
+
   /** Apply the plugin manifest locally; used by unified sync and build approval. */
   async function applyLocalPlugins(approvedBuilds) {
     const manager = installer()
@@ -486,7 +568,12 @@ export function apply(ctx, config = {}) {
       passphrase: typeof options.passphrase === "string" ? options.passphrase : "",
       files: {
         async sync({ direction: runDirection, allowSecrets, conflictPolicy }) {
-          return await runSync(runDirection, allowSecrets === true, conflictPolicy)
+          const client = await connect()
+          const sync = engine(client, allowSecrets === true, conflictPolicy)
+          // Push is local-overwrites-remote, so write the manifest this
+          // machine's actual selection and installed versions imply first.
+          if (runDirection === "push" && adapter.id === "dsh") await captureLocalManifest()
+          return await sync.overwrite(runDirection)
         },
       },
       keys,
@@ -700,6 +787,18 @@ export function apply(ctx, config = {}) {
       }),
       webServer.register({
         kind: "exact",
+        path: ROUTE_PREFIX + "/diff",
+        auth: "required",
+        handler: async (_request, response) => {
+          try {
+            jsonResponse(response, 200, await difference())
+          } catch (error) {
+            jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
+          }
+        },
+      }),
+      webServer.register({
+        kind: "exact",
         path: ROUTE_PREFIX + "/plugins/install",
         auth: "required",
         handler: async (request, response) => {
@@ -747,28 +846,6 @@ export function apply(ctx, config = {}) {
               approvedBuilds,
             })
             jsonResponse(response, 200, { results, plugins: await localPlugins() })
-          } catch (error) {
-            jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
-          }
-        },
-      }),
-      webServer.register({
-        kind: "exact",
-        path: ROUTE_PREFIX + "/plugins/capture",
-        auth: "required",
-        handler: async (_request, response) => {
-          try {
-            if (adapter.id !== "dsh") {
-              throw new SyncError("unsupported-adapter", "the plugin manifest applies to the dsh adapter only")
-            }
-            const { dependencies, bundles } = await profileState()
-            const manifest = await readManifest(adapter.root)
-            const captured = captureManifest({ manifest, dependencies, bundles })
-            const target = join(adapter.root, "plugins.json")
-            const temporary = target + ".config-sync.tmp"
-            await writeFile(temporary, JSON.stringify(captured, null, 2) + String.fromCharCode(10), { mode: 0o600 })
-            await rename(temporary, target)
-            jsonResponse(response, 200, { ok: true, plugins: await localPlugins() })
           } catch (error) {
             jsonResponse(response, routeStatus(error), { error: String(error?.message ?? error), code: error?.code })
           }
