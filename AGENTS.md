@@ -4,11 +4,13 @@ These instructions apply to the entire repository.
 
 ## Product direction
 
-SuirenX is a personal toolbox. The first vertical slice is native Android asset
-tracking: record an asset, show its status, calculate held days, and calculate
-cost per day. Android and iOS remain native applications. The server starts in
-Go and may move performance-sensitive components to C++ behind stable API and
-repository boundaries.
+SuirenX is a local-first personal asset tracker with native Android and iOS
+apps backed by a Go sync service. The apps keep business data on device and
+manage assets, supplies, held days, daily cost, optional sale prices and expiry
+dates; the server also provides accounts, optional incremental sync, generic
+config sync (`/v2`) and a superadmin Web console. Android and iOS remain native
+applications. The server starts in Go and may move performance-sensitive
+components to C++ behind stable API and repository boundaries.
 
 ## Architecture invariants
 

@@ -2,7 +2,7 @@
 
 简体中文 | [English](README.en.md)
 
-SuirenX（燧人）是一个个人工具箱项目。第一版个人资产管理开始：记录设备和物品、查看服役状态、计算持有天数与日均成本。
+SuirenX（燧人）是本地优先的个人资产管理工具：原生 Android 与 iOS/iPadOS 应用在本机保存资产与用品，管理持有天数、日均成本、可选卖出价与到期日期，并支持本地 JSON 备份恢复及中英文界面。Go 服务端提供账号、可选多端增量同步、通用配置同步 `/v2`、超管 Web 管理，以及配套的 DSH 配置同步插件与加密备份工具。
 
 最新发布 [v0.1.5](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.5)（源码与 Android 正式签名 APK），此前版本见 [v0.1.4](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.4)、[v0.1.3](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.3) 和 [v0.1.2](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.2)。Android 使用本地 Room 保存资产与用品，支持离线使用和 JSON 备份恢复；iOS/iPadOS 使用 SwiftUI 与本地 SQLite；Go/Hertz 服务提供账号、可选增量同步、通用配置同步 `/v2` 与超管 Web 管理。
 

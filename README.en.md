@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | English
 
-SuirenX is a personal toolbox project. Its first vertical slice is personal asset tracking: record devices and other items, see their lifecycle status, and calculate held days and average daily cost.
+SuirenX is a local-first personal asset tracker: the native Android and iOS/iPadOS apps keep assets and supplies on device and manage held days, daily cost, optional sale prices and expiry dates, with local JSON backup/restore and a Chinese/English UI. The Go server provides accounts, optional multi-device incremental sync, generic config sync at `/v2`, a superadmin Web console, plus a DSH config-sync plugin and an encrypted backup tool.
 
 The latest release is [v0.1.5](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.5) (source and signed Android APK), with earlier releases [v0.1.4](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.4), [v0.1.3](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.3), and [v0.1.2](https://github.com/moyin1004/SuirenX/releases/tag/v0.1.2). Android stores assets and expiry items in local Room for offline use and JSON backup/restore; iOS/iPadOS uses SwiftUI with local SQLite; the Go/Hertz service provides accounts, optional incremental sync, generic config sync at `/v2`, and a superadmin Web console.
 
